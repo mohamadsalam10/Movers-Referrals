@@ -1,0 +1,41 @@
+# Render Blueprint: web service + Postgres. In Render: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: movers-referrals
+    runtime: node
+    plan: starter            # always on; the free plan sleeps and would miss respond.io webhooks
+    region: frankfurt        # keep the same region as the database
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: movers-referrals-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY      # encrypts IBANs. Never change it after go-live.
+        generateValue: true
+      - key: WEBHOOK_TOKEN       # secret part of the respond.io webhook URL
+        generateValue: true
+      - key: ADMIN_EMAIL         # first ops admin, created on first start
+        sync: false
+      - key: ADMIN_PASSWORD      # 10+ characters; change it in the app after first login
+        sync: false
+      - key: RESPONDIO_API_KEY   # respond.io > Settings > Integrations > Developer API
+        sync: false
+      - key: RESPONDIO_CHANNEL_ID  # id of your WhatsApp channel in respond.io
+        sync: false
+      - key: APP_URL             # optional: your custom domain, e.g. https://refer.movers.ae
+        sync: false
+      - key: AMB_TEMPLATE_LANGS  # languages with approved ambassador template versions
+        value: en
+
+databases:
+  - name: movers-referrals-db
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"

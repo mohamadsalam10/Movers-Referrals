@@ -1,0 +1,19 @@
+{
+  "name": "movers-referrals",
+  "version": "1.0.0",
+  "private": true,
+  "description": "movers.ae referral network: team app, ambassador app, tenant page and ops console, with respond.io WhatsApp templates",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "bcryptjs": "2.4.3",
+    "express": "4.21.2",
+    "pg": "8.13.1",
+    "qrcode-generator": "1.4.4"
+  }
+}

@@ -1,0 +1,59 @@
+const fs = require('fs');
+const path = require('path');
+const { Pool } = require('pg');
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error('DATABASE_URL is not set. On Render it comes from the database in render.yaml.');
+  process.exit(1);
+}
+// Render's internal connection string needs no TLS; its external one (and most hosted Postgres) does.
+const needsSsl = /sslmode=require/.test(url) || /\.render\.com|amazonaws\.com|supabase\.co|neon\.tech/.test(url);
+const pool = new Pool({ connectionString: url, ssl: needsSsl ? { rejectUnauthorized: false } : false, max: 10 });
+
+const q = (text, params) => pool.query(text, params);
+
+async function tx(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+async function migrate() {
+  const sql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+  await pool.query(sql);
+}
+
+const DEFAULT_CONFIG = {
+  reward: 100,                 // AED per finished job, to the ambassador
+  bonus: 250,                  // AED per bonus, to the team member
+  per: 5,                      // finished jobs per team member bonus
+  trigger: 'done',             // 'done' = job finished, 'paid' = client paid in full
+  schedule: 'monthly',
+  dupeDays: 90,
+  sla: 'within 2 working hours',
+  rules: { dupe: true, self: true, consent: true, kyc: false },
+  notify: { tenant: true, ambassador: true, member: true }
+};
+async function getConfig(client) {
+  const r = await (client || pool).query("SELECT value FROM settings WHERE key = 'config'");
+  const v = r.rows[0] ? r.rows[0].value : {};
+  return { ...DEFAULT_CONFIG, ...v, rules: { ...DEFAULT_CONFIG.rules, ...(v.rules || {}) }, notify: { ...DEFAULT_CONFIG.notify, ...(v.notify || {}) } };
+}
+async function setConfig(value) {
+  await pool.query("INSERT INTO settings (key, value, updated_at) VALUES ('config', $1, now()) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()", [value]);
+}
+async function logEvent(kind, detail, client) {
+  await (client || pool).query('INSERT INTO events (kind, detail) VALUES ($1, $2)', [kind, detail || {}]).catch(() => {});
+}
+
+module.exports = { pool, q, tx, migrate, getConfig, setConfig, logEvent, DEFAULT_CONFIG };

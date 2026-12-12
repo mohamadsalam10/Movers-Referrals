@@ -1,0 +1,66 @@
+{
+ "en": {
+  "sent": "Message sent",
+  "called": "We called",
+  "booked": "Move booked",
+  "done": "Move finished",
+  "paid": "Paid",
+  "lost": "Closed"
+ },
+ "ar": {
+  "sent": "تم الإرسال",
+  "called": "اتصلنا به",
+  "booked": "تم حجز النقل",
+  "done": "اكتمل النقل",
+  "paid": "تم الدفع",
+  "lost": "مغلق"
+ },
+ "hi": {
+  "sent": "मैसेज भेजा",
+  "called": "हमने कॉल किया",
+  "booked": "शिफ्टिंग बुक",
+  "done": "शिफ्टिंग पूरी",
+  "paid": "भुगतान हुआ",
+  "lost": "बंद"
+ },
+ "ur": {
+  "sent": "پیغام بھیجا",
+  "called": "ہم نے کال کی",
+  "booked": "شفٹنگ بک",
+  "done": "شفٹنگ مکمل",
+  "paid": "ادائیگی ہو گئی",
+  "lost": "بند"
+ },
+ "bn": {
+  "sent": "মেসেজ পাঠানো",
+  "called": "আমরা কল করেছি",
+  "booked": "শিফটিং বুক",
+  "done": "শিফটিং শেষ",
+  "paid": "পরিশোধিত",
+  "lost": "বন্ধ"
+ },
+ "ml": {
+  "sent": "മെസേജ് അയച്ചു",
+  "called": "ഞങ്ങൾ വിളിച്ചു",
+  "booked": "ബുക്ക് ചെയ്തു",
+  "done": "ഷിഫ്റ്റിംഗ് കഴിഞ്ഞു",
+  "paid": "പണം നൽകി",
+  "lost": "അവസാനിച്ചു"
+ },
+ "tl": {
+  "sent": "Naipadala",
+  "called": "Tinawagan namin",
+  "booked": "Naka-book",
+  "done": "Tapos na ang lipat",
+  "paid": "Nabayaran",
+  "lost": "Sarado"
+ },
+ "ne": {
+  "sent": "सन्देश पठाइयो",
+  "called": "हामीले फोन गर्यौं",
+  "booked": "सिफ्टिङ बुक भयो",
+  "done": "सिफ्टिङ पूरा",
+  "paid": "भुक्तानी भयो",
+  "lost": "बन्द"
+ }
+}
