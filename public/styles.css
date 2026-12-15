@@ -324,3 +324,8 @@ td small { display: block; font-size: var(--xs); color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .opsbar { display:flex; gap:8px; align-items:center; }
 .code-chip { font-family: ui-monospace, monospace; font-size: var(--xs); background: var(--tint-2); padding: 2px 6px; border-radius: 4px; }
+/* country code picker: the visible chip shows flag + code; a transparent native select sits on top */
+.cc { position: relative; height: 52px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: var(--r); background: var(--tint-2); font-weight: 600; font-size: 1.0625rem; white-space: nowrap; cursor: pointer; }
+.cc select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; border: 0; }
+.cc:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.prefix .inp { min-width: 0; }

@@ -41,25 +41,25 @@ async function call(method, path, body, attempt = 0) {
   return data;
 }
 
-const ident = (phone971) => 'phone:+' + phone971;
+const ident = (phone) => 'phone:+' + phone;
 
 /** Create the contact if it does not exist yet, or update its name. */
-async function upsertContact(phone971, fullName) {
+async function upsertContact(phone, fullName) {
   const parts = String(fullName || '').trim().split(/\s+/);
-  const body = { firstName: parts[0] || 'Tenant', phone: '+' + phone971 };
+  const body = { firstName: parts[0] || 'Tenant', phone: '+' + phone };
   if (parts.length > 1) body.lastName = parts.slice(1).join(' ');
-  return call('POST', `/contact/create_or_update/${ident(phone971)}`, body);
+  return call('POST', `/contact/create_or_update/${ident(phone)}`, body);
 }
 
-async function addTags(phone971, tags) {
-  try { await call('POST', `/contact/${ident(phone971)}/tag`, tags); } catch (e) { console.warn('respond.io tag failed:', e.message); }
+async function addTags(phone, tags) {
+  try { await call('POST', `/contact/${ident(phone)}/tag`, tags); } catch (e) { console.warn('respond.io tag failed:', e.message); }
 }
 
 /**
  * Send an approved WhatsApp template.
  * key: a key of TEMPLATES; lang: app language (en, ar, hi...); params: values for {{1}}, {{2}}...
  */
-async function sendTemplate(phone971, key, lang, params) {
+async function sendTemplate(phone, key, lang, params) {
   const t = TEMPLATES[key];
   if (!t) throw new Error('Unknown template ' + key);
   const useLang = 'en';
@@ -74,12 +74,12 @@ async function sendTemplate(phone971, key, lang, params) {
       template: { name: t.name, languageCode: WA_LANG[useLang] || 'en', components: [bodyComponent] }
     }
   };
-  return call('POST', `/contact/${ident(phone971)}/message`, payload);
+  return call('POST', `/contact/${ident(phone)}/message`, payload);
 }
 
 /** Free-form text. Only delivered inside WhatsApp's 24-hour window after the contact last wrote to you. */
-async function sendText(phone971, text) {
-  return call('POST', `/contact/${ident(phone971)}/message`, { channelId: CHANNEL_ID, message: { type: 'text', text } });
+async function sendText(phone, text) {
+  return call('POST', `/contact/${ident(phone)}/message`, { channelId: CHANNEL_ID, message: { type: 'text', text } });
 }
 
 module.exports = { configured, upsertContact, addTags, sendTemplate, sendText, RespondError, CHANNEL_ID };

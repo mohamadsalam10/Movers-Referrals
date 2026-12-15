@@ -16,11 +16,42 @@ const fill = (s, m) => String(s).replace(/\{(\w)\}/g, (_, k) => (m[k] ?? ''));
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 const initials = (n) => String(n || '?').trim().split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-function normPhone(v) {
-  let d = digits(v);
-  if (d.startsWith('00971')) d = d.slice(5); else if (d.startsWith('971')) d = d.slice(3);
-  if (d.startsWith('0')) d = d.slice(1);
-  return /^5\d{8}$/.test(d) ? '971' + d : null;
+/* ---------- phone numbers: any country (libphonenumber-js, mobile metadata) ---------- */
+const PL = () => window.libphonenumber || null;
+/** National or international input + ISO country -> "+447911123456", or null if not a valid mobile number. */
+function toE164(v, iso = 'AE') {
+  let s = String(v ?? '').trim().replace(/[^\d+]/g, '');
+  if (s.startsWith('00')) s = '+' + s.slice(2);
+  if (!s) return null;
+  const L = PL();
+  if (!L) { // library failed to load: fall back to UAE-only rules
+    let d = digits(s); if (d.startsWith('971')) d = d.slice(3); if (d.startsWith('0')) d = d.slice(1);
+    return /^5\d{8}$/.test(d) ? '+971' + d : null;
+  }
+  try { const p = L.parsePhoneNumberFromString(s, s.startsWith('+') ? undefined : iso); return p && p.isValid() ? p.number : null; } catch (_) { return null; }
+}
+/** True when the number is wrong: too long, or invalid once the person has left the field. */
+function phoneProblem(v, iso = 'AE', touched = false) {
+  if (digits(v).length < 4 || toE164(v, iso)) return false;
+  const L = PL();
+  try { if (L && L.validatePhoneNumberLength(String(v).trim(), String(v).trim().startsWith('+') ? undefined : iso) === 'TOO_LONG') return true; } catch (_) {}
+  return !!touched;
+}
+const parseStored = (p) => { const L = PL(); if (!L || !p) return null; try { return L.parsePhoneNumberFromString('+' + String(p).replace(/^\+/, '')) || null; } catch (_) { return null; } };
+const PIN_COUNTRIES = ['AE', 'SA', 'OM', 'QA', 'BH', 'KW', 'IN', 'PK', 'BD', 'NP', 'LK', 'PH', 'EG', 'JO', 'LB', 'GB'];
+const regionName = (() => { try { const dn = new Intl.DisplayNames(['en'], { type: 'region' }); return (c) => dn.of(c) || c; } catch (_) { return (c) => c; } })();
+const flag = (c) => String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0)));
+const dialCode = (c) => { const L = PL(); try { return L ? L.getCountryCallingCode(c) : (c === 'AE' ? '971' : ''); } catch (_) { return ''; } };
+let COUNTRY_OPTS = null;
+function countryOptions() {
+  if (COUNTRY_OPTS) return COUNTRY_OPTS;
+  const L = PL();
+  const all = (L ? L.getCountries() : ['AE']).map((c) => ({ c, name: regionName(c), code: dialCode(c) })).filter((x) => x.code);
+  const byCode = Object.fromEntries(all.map((x) => [x.c, x]));
+  const pinned = PIN_COUNTRIES.map((c) => byCode[c]).filter(Boolean);
+  const rest = all.filter((x) => !PIN_COUNTRIES.includes(x.c)).sort((a, b) => a.name.localeCompare(b.name));
+  COUNTRY_OPTS = { pinned, rest };
+  return COUNTRY_OPTS;
 }
 function ibanValid(raw) {
   const s = String(raw || '').replace(/\s/g, '').toUpperCase();
@@ -29,8 +60,8 @@ function ibanValid(raw) {
   let m = 0; for (const ch of num) m = (m * 10 + Number(ch)) % 97;
   return m === 1;
 }
-const fmtPhone = (p) => { const d = String(p || '').slice(3); return '+971 ' + d.slice(0, 2) + ' ' + d.slice(2, 5) + ' ' + d.slice(5); };
-const maskPhone = (p) => { const d = String(p || '').slice(3); return '+971 ' + d.slice(0, 2) + ' ••• ' + d.slice(-4); };
+const fmtPhone = (p) => { const x = parseStored(p); return x ? x.formatInternational() : (p ? '+' + String(p).replace(/^\+/, '') : ''); };
+const maskPhone = (p) => { const x = parseStored(p); if (!x) return p ? '+' + String(p).replace(/^\+/, '').slice(0, 3) + ' ••• ' + String(p).slice(-4) : ''; const n = x.nationalNumber; return '+' + x.countryCallingCode + ' ' + n.slice(0, 2) + ' ••• ' + n.slice(-4); };
 function relDate(ts) {
   if (!ts) return '';
   const d = new Date(ts), now = new Date();
@@ -71,6 +102,7 @@ const ICONS = {
   chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
   ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
   external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
   refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'
 };
 const ic = (n, s = 20, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -95,8 +127,8 @@ async function api(path, body, method) {
 const S = { member: undefined, amb: undefined, ops: undefined, invite: {}, tenant: {}, loadErr: null };
 const ui = {
   path: location.pathname, focusNext: null, toast: null, modal: null,
-  team: { screen: 'login', tab: 'share', lang: 'hi', name: '', phone: '', pin: '', team: 'moving', copied: false, busy: false, err: '' },
-  amb: { screen: 'home', after: 'home', lang: ls.get('amb.lang'), name: '', role: 0, phone: '', pin: '', tName: '', tPhone: '', tProblem: null, consent: false, holder: '', bankName: BANKS[0], iban: '', busy: false, err: '', last: null, saved: false, seenLang: false, showInvite: false },
+  team: { screen: 'login', tab: 'share', lang: 'hi', name: '', phone: '', cc: 'AE', pin: '', team: 'moving', copied: false, busy: false, err: '' },
+  amb: { screen: 'home', after: 'home', lang: ls.get('amb.lang'), name: '', role: 0, phone: '', cc: 'AE', pin: '', tName: '', tPhone: '', tcc: 'AE', tProblem: null, consent: false, holder: '', bankName: BANKS[0], iban: '', busy: false, err: '', last: null, saved: false, seenLang: false, showInvite: false },
   tenant: { step: 'choose', date: '', from: '', to: '', size: SIZES[1], busy: false },
   ops: { email: '', password: '', q: '', filter: 'all', open: null, job: '', note: '', netQ: '', draft: null, busy: false, err: '', staff: { name: '', email: '', password: '', role: 'staff' }, pw: { current: '', next: '' } }
 };
@@ -180,7 +212,18 @@ function overlays() {
   }
   return h;
 }
-const phoneInput = (id, value, onInput, ph = '50 123 4567') => `<div class="prefix" dir="ltr"><span>+971</span><input id="${id}" class="inp" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="${ph}" value="${esc(value)}" data-input="${on(onInput)}"></div>`;
+/** Phone field with a country code picker. Reads and writes s[key] (the number) and s[ccKey] (ISO country). */
+function phoneInput(id, s, key, ccKey, ph) {
+  const iso = s[ccKey] || 'AE';
+  const { pinned, rest } = countryOptions();
+  const opt = (x) => `<option value="${x.c}" ${x.c === iso ? 'selected' : ''}>${esc(x.name)} (+${x.code})</option>`;
+  const change = on((e) => { s[ccKey] = e.target.value; s.err = ''; render(); });
+  const input = on((e) => { s[key] = e.target.value.replace(/[^0-9 +]/g, ''); s.err = ''; render(); });
+  const left = on(() => { s[key + 'Touched'] = true; });
+  return `<div class="prefix" dir="ltr"><label class="cc" title="${esc(regionName(iso))}"><span aria-hidden="true">${flag(iso)} +${esc(dialCode(iso))}</span>${ic('chev', 14)}
+      <select id="${id}-cc" aria-label="Country code" data-change="${change}">${pinned.map(opt).join('')}<option disabled>──────────</option>${rest.map(opt).join('')}</select></label>
+    <input id="${id}" class="inp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="${esc(ph || (iso === 'AE' ? '50 123 4567' : 'Mobile number'))}" value="${esc(s[key])}" data-input="${input}" data-change="${left}"></div>`;
+}
 const pinInput = (id, value, onInput, auto = 'current-password') => `<input id="${id}" class="inp pin" dir="ltr" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="${auto}" value="${esc(value)}" data-input="${on(onInput)}">`;
 function qrSvg(text) {
   if (typeof window.qrcode !== 'function') return '<div class="qr" style="color:#0a0a0a;font-size:var(--xs);text-align:center;padding:16px">QR code unavailable. Share the link instead.</div>';
@@ -228,7 +271,7 @@ function viewHome() {
 }
 
 /* ================= team app ================= */
-const TEAM_ERR = { badLogin: 'Wrong number or PIN.', paused: 'Your account is paused. Contact movers.ae operations.', taken: 'This number is already registered. Log in instead.', badPhone: 'Enter a UAE mobile number, for example 50 123 4567.' };
+const TEAM_ERR = { badLogin: 'Wrong number or PIN.', paused: 'Your account is paused. Contact movers.ae operations.', taken: 'This number is already registered. Log in instead.', badPhone: 'Enter a valid mobile number and pick its country code.' };
 const teamErr = (e) => TEAM_ERR[e.code] || e.message || 'Something went wrong. Try again.';
 function viewTeam() {
   const s = ui.team;
@@ -239,11 +282,11 @@ function viewTeam() {
 
   if (!S.member) {
     if (s.screen === 'register') {
-      const ok = s.name.trim().length > 1 && normPhone(s.phone) && /^\d{4}$/.test(s.pin);
+      const ok = s.name.trim().length > 1 && toE164(s.phone, s.cc) && /^\d{4}$/.test(s.pin);
       const submit = on(async () => {
         if (!ok || s.busy) return;
         s.busy = true; render();
-        try { await api('/member/register', { name: s.name, phone: s.phone, team: s.team, pin: s.pin }); s.pin = ''; s.tab = 'share'; await loadMember(); toast('Account created. Your invite code is ready.'); }
+        try { await api('/member/register', { name: s.name, phone: toE164(s.phone, s.cc), team: s.team, pin: s.pin }); s.pin = ''; s.tab = 'share'; await loadMember(); toast('Account created. Your invite code is ready.'); }
         catch (e) { s.err = teamErr(e); }
         s.busy = false; render();
       });
@@ -251,7 +294,7 @@ function viewTeam() {
         <button type="button" class="back" data-click="${on(() => { s.screen = 'login'; s.err = ''; render(); })}">${ic('back', 22)}Back</button>
         <h1>Register</h1><p class="sub">Takes one minute. You get your own QR code to sign up building staff.</p>
         <div class="field"><label for="tr-n">Your name</label><input id="tr-n" class="inp" autocomplete="name" placeholder="e.g. Ravi Kumar" value="${esc(s.name)}" data-input="${on(setF('name'))}"></div>
-        <div class="field"><label for="tr-p">WhatsApp number</label>${phoneInput('tr-p', s.phone, setF('phone', (v) => v.replace(/[^0-9 ]/g, '')))}${digits(s.phone).length >= 9 && !normPhone(s.phone) ? '<span class="err-text">Enter a UAE mobile number.</span>' : ''}</div>
+        <div class="field"><label for="tr-p">WhatsApp number</label>${phoneInput('tr-p', s, 'phone', 'cc')}${phoneProblem(s.phone, s.cc, s.phoneTouched) ? '<span class="err-text">Enter a valid mobile number for this country.</span>' : ''}</div>
         <div class="field"><span class="lbl">Your team</span><div class="chips">
           ${['moving', 'storage'].map((t) => `<button type="button" class="chip" data-k="tm-${t}" aria-pressed="${s.team === t}" data-click="${on(() => { s.team = t; render(); })}">${t === 'moving' ? 'Moving team' : 'Storage team'}</button>`).join('')}</div></div>
         <div class="field"><label for="tr-pin">Create a 4-digit PIN</label>${pinInput('tr-pin', s.pin, setF('pin', (v) => digits(v).slice(0, 4)), 'new-password')}<span class="help">You log in with your number and this PIN.</span></div>
@@ -261,13 +304,13 @@ function viewTeam() {
     const submit = on(async () => {
       if (s.busy) return;
       s.busy = true; render();
-      try { await api('/member/login', { phone: s.phone, pin: s.pin }); s.pin = ''; s.tab = 'share'; await loadMember(); }
+      try { await api('/member/login', { phone: toE164(s.phone, s.cc) || s.phone, pin: s.pin }); s.pin = ''; s.tab = 'share'; await loadMember(); }
       catch (e) { s.err = teamErr(e); }
       s.busy = false; render();
     });
     return `<div class="mob">${head}<form class="m-body" data-submit="${submit}" novalidate>
       <h1>Team login</h1><p class="sub">For moving and storage crews. Log in with your WhatsApp number and PIN.</p>
-      <div class="field"><label for="tl-p">WhatsApp number</label>${phoneInput('tl-p', s.phone, setF('phone', (v) => v.replace(/[^0-9 ]/g, '')))}</div>
+      <div class="field"><label for="tl-p">WhatsApp number</label>${phoneInput('tl-p', s, 'phone', 'cc')}</div>
       <div class="field"><label for="tl-pin">4-digit PIN</label>${pinInput('tl-pin', s.pin, setF('pin', (v) => digits(v).slice(0, 4)))}</div>
       ${errBox}<button type="submit" class="btn primary xl" ${s.busy ? 'disabled' : ''}>${s.busy ? spin : ''}Log in</button>
       <button type="button" class="btn secondary xl" data-click="${on(() => { s.screen = 'register'; s.err = ''; render(); })}">Register as a new team member</button>
@@ -352,11 +395,11 @@ function viewAmb(inviteCode) {
       const inv = S.invite[inviteCode];
       if (!inv.valid) return wrap(`<h1>${esc(t.joinT)}</h1><div class="alert err">${ic('alert')}${esc(t.badInvite)}</div><a class="linkbtn" href="/amb">${esc(t.have)}</a>`);
       if (!s.seenLang) { s.seenLang = true; s.after = 'home'; s.screen = 'lang'; if (!s.lang && linkLang) setLang(linkLang); return viewAmb(inviteCode); }
-      const ok = s.name.trim().length > 1 && !!normPhone(s.phone) && /^\d{4}$/.test(s.pin);
+      const ok = s.name.trim().length > 1 && !!toE164(s.phone, s.cc) && /^\d{4}$/.test(s.pin);
       const submit = on(async () => {
         if (!ok || s.busy) return;
         s.busy = true; render();
-        try { await api('/amb/register', { code: inviteCode, name: s.name, role: s.role, phone: s.phone, pin: s.pin, lang: langId }); s.pin = ''; s.holder = s.name; s.screen = 'home'; await loadAmb(); navigate('/amb'); }
+        try { await api('/amb/register', { code: inviteCode, name: s.name, role: s.role, phone: toE164(s.phone, s.cc), pin: s.pin, lang: langId }); s.pin = ''; s.holder = s.name; s.screen = 'home'; await loadAmb(); navigate('/amb'); }
         catch (e) { fail(e); }
         s.busy = false; render();
       });
@@ -365,7 +408,7 @@ function viewAmb(inviteCode) {
         <form class="stack" style="gap:20px" data-submit="${submit}" novalidate>
         <div class="field"><label for="aj-n">${esc(t.name)}</label><input id="aj-n" class="inp" autocomplete="name" value="${esc(s.name)}" data-input="${on(setF('name'))}"></div>
         <div class="field"><span class="lbl">${esc(t.job)}</span><div class="chips">${t.roles.map((r, i) => `<button type="button" class="chip" data-k="role-${i}" aria-pressed="${s.role === i}" data-click="${on(() => { s.role = i; render(); })}">${esc(r)}</button>`).join('')}</div></div>
-        <div class="field"><label for="aj-w">${esc(t.wa)}</label>${phoneInput('aj-w', s.phone, setF('phone', (v) => v.replace(/[^0-9 ]/g, '')))}${digits(s.phone).length >= 9 && !normPhone(s.phone) ? `<span class="err-text">${esc(t.badPhone)}</span>` : ''}</div>
+        <div class="field"><label for="aj-w">${esc(t.wa)}</label>${phoneInput('aj-w', s, 'phone', 'cc')}${phoneProblem(s.phone, s.cc, s.phoneTouched) ? `<span class="err-text">${esc(t.badPhone)}</span>` : ''}</div>
         <div class="field"><label for="aj-pin">${esc(t.pin)}</label>${pinInput('aj-pin', s.pin, setF('pin', (v) => digits(v).slice(0, 4)), 'new-password')}<span class="help">${esc(t.pinH)}</span></div>
         ${err}<button type="submit" class="btn primary xl" ${ok && !s.busy ? '' : 'disabled'}>${s.busy ? spin : ''}${esc(t.join)}</button></form>
         <a class="linkbtn" style="align-self:center" href="/amb">${esc(t.have)}</a>`);
@@ -373,12 +416,12 @@ function viewAmb(inviteCode) {
     const submit = on(async () => {
       if (s.busy) return;
       s.busy = true; render();
-      try { const r = await api('/amb/login', { phone: s.phone, pin: s.pin }); s.pin = ''; s.screen = 'home'; if (!s.lang) setLang(r.lang); await loadAmb(); }
+      try { const r = await api('/amb/login', { phone: toE164(s.phone, s.cc) || s.phone, pin: s.pin }); s.pin = ''; s.screen = 'home'; if (!s.lang) setLang(r.lang); await loadAmb(); }
       catch (e) { fail(e); }
       s.busy = false; render();
     });
     return wrap(`<h1>${esc(t.loginT)}</h1><form class="stack" style="gap:20px" data-submit="${submit}" novalidate>
-      <div class="field"><label for="al-w">${esc(t.wa)}</label>${phoneInput('al-w', s.phone, setF('phone', (v) => v.replace(/[^0-9 ]/g, '')))}</div>
+      <div class="field"><label for="al-w">${esc(t.wa)}</label>${phoneInput('al-w', s, 'phone', 'cc')}</div>
       <div class="field"><label for="al-pin">PIN</label>${pinInput('al-pin', s.pin, setF('pin', (v) => digits(v).slice(0, 4)))}</div>
       ${err}<button type="submit" class="btn primary xl" ${s.busy ? 'disabled' : ''}>${s.busy ? spin : ''}${esc(t.login)}</button></form>
       <button type="button" class="linkbtn" data-click="${on(() => { s.showInvite = !s.showInvite; render(); })}">${esc(t.newHere)}</button>
@@ -389,34 +432,34 @@ function viewAmb(inviteCode) {
   const label = (x) => (x === 'new' ? t.st.sent : x === 'lost' ? (LOST[langId] || LOST.en) : t.st[x]);
 
   if (s.screen === 'refer') {
-    const tp = normPhone(s.tPhone);
+    const tp = toE164(s.tPhone, s.tcc);
     const ok = s.tName.trim().length > 1 && tp && !s.busy;
     const next = on(async () => {
       if (!ok) return;
       s.busy = true; render();
-      try { const r = await api('/amb/check-tenant', { phone: s.tPhone }); if (r.ok) { s.consent = false; s.screen = 'preview'; window.scrollTo(0, 0); } else s.err = r.reason; }
+      try { const r = await api('/amb/check-tenant', { phone: tp }); if (r.ok) { s.consent = false; s.screen = 'preview'; window.scrollTo(0, 0); } else s.err = r.reason; }
       catch (e) { fail(e); }
       s.busy = false; render();
     });
     return wrap(`${back(t.back, 'home')}<h1>${esc(t.refer)}</h1>
       <div class="field"><label for="ar-n">${esc(t.tName)}</label><input id="ar-n" class="inp" value="${esc(s.tName)}" data-input="${on(setF('tName'))}"></div>
-      <div class="field"><label for="ar-p">${esc(t.tPhone)}</label>${phoneInput('ar-p', s.tPhone, setF('tPhone', (v) => v.replace(/[^0-9 ]/g, '')), '55 987 6543')}
-        ${digits(s.tPhone).length >= 9 && !tp ? `<span class="err-text">${esc(t.badPhone)}</span>` : ''}</div>
+      <div class="field"><label for="ar-p">${esc(t.tPhone)}</label>${phoneInput('ar-p', s, 'tPhone', 'tcc', s.tcc === 'AE' ? '55 987 6543' : '')}
+        ${phoneProblem(s.tPhone, s.tcc, s.tPhoneTouched) ? `<span class="err-text">${esc(t.badPhone)}</span>` : ''}</div>
       ${err}<button type="button" class="btn primary xl" ${ok ? '' : 'disabled'} data-click="${next}">${s.busy ? spin : ''}${esc(t.next)}</button>`);
   }
   if (s.screen === 'preview') {
-    const tp = normPhone(s.tPhone);
+    const tp = toE164(s.tPhone, s.tcc);
     const text = c.previewTemplate.replace('{{1}}', firstName(s.tName)).replace('{{2}}', me.name);
     const can = (!c.consent || s.consent) && !s.busy;
     const send = on(async () => {
       if (!can) return;
       s.busy = true; render();
-      try { s.last = await api('/amb/referrals', { tenantName: s.tName, tenantPhone: s.tPhone, consent: s.consent }); s.screen = 'sent'; window.scrollTo(0, 0); loadAmb(true); }
+      try { s.last = await api('/amb/referrals', { tenantName: s.tName, tenantPhone: tp, consent: s.consent }); s.screen = 'sent'; window.scrollTo(0, 0); loadAmb(true); }
       catch (e) { fail(e); }
       s.busy = false; render();
     });
     return wrap(`${back(t.change, 'refer')}<h1 style="font-size:var(--xl)">${esc(t.check)}</h1>
-      <div class="wa-preview" dir="ltr"><span class="to">To: ${esc(s.tName.trim())}, ${esc(fmtPhone(tp))}</span><div class="bub" lang="en"><span class="from">movers.ae</span>${esc(text)}</div>
+      <div class="wa-preview" dir="ltr"><span class="to">To: ${esc(s.tName.trim())}, ${esc(fmtPhone(tp.slice(1)))}</span><div class="bub" lang="en"><span class="from">movers.ae</span>${esc(text)}</div>
         <div class="stack" style="gap:4px">${['Call me', 'Send me a quote', 'Not interested'].map((b) => `<span class="bub" style="text-align:center;color:#027eb5;font-weight:500;padding:8px">${b}</span>`).join('')}</div></div>
       ${c.consent ? `<label class="consent"><input id="ap-c" type="checkbox" ${s.consent ? 'checked' : ''} data-change="${on((e) => { s.consent = e.target.checked; render(); })}"><span>${esc(t.consent)}</span></label>` : ''}
       ${err}<button type="button" class="btn primary xl" ${can ? '' : 'disabled'} data-click="${send}">${s.busy ? spin : ic('send', 22)}${esc(t.send)}</button>`);

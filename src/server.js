@@ -205,7 +205,7 @@ app.post('/api/member/register', h(async (req, res) => {
   const name = str(req.body.name, 80); const phone = U.normPhone(req.body.phone); const pin = String(req.body.pin || '');
   const team = req.body.team === 'storage' ? 'storage' : 'moving';
   if (name.length < 2) throw bad('name', 'Enter your full name.');
-  if (!phone) throw bad('badPhone', 'Enter a UAE mobile number, for example 50 123 4567.');
+  if (!phone) throw bad('badPhone', 'Enter a valid mobile number and pick its country code.');
   if (!/^\d{4}$/.test(pin)) throw bad('pin', 'Your PIN needs 4 digits.');
   const base = U.firstName(name).toLowerCase().replace(/[^a-z]/g, '').slice(0, 6) || 'team';
   const hash = await bcrypt.hash(pin, 10);
@@ -256,7 +256,7 @@ app.post('/api/amb/register', h(async (req, res) => {
   const role = Math.max(0, Math.min(5, Number(req.body.role) || 0));
   const lang = ['en', 'ar', 'hi', 'ur', 'bn', 'ml', 'tl', 'ne'].includes(req.body.lang) ? req.body.lang : 'en';
   if (name.length < 2) throw bad('name');
-  if (!phone) throw bad('badPhone');
+  if (!phone) throw bad('badPhone', 'Enter a valid mobile number and pick its country code.');
   if (!/^\d{4}$/.test(pin)) throw bad('pin');
   let id;
   try {
@@ -548,6 +548,7 @@ app.post('/api/ops/password', auth('ops'), h(async (req, res) => {
 /* ================= pages ================= */
 const pub = path.join(__dirname, '..', 'public');
 app.get('/vendor/qrcode.js', (req, res) => res.sendFile(require.resolve('qrcode-generator/qrcode.js')));
+app.get('/vendor/phone.js', (req, res) => res.sendFile(path.join(path.dirname(require.resolve('libphonenumber-js/package.json')), 'bundle', 'libphonenumber-mobile.js')));
 app.use(express.static(pub, { index: false, maxAge: PROD ? '1h' : 0 }));
 app.get(['/', '/team', '/amb', '/ops', '/ops/*', '/j/:code', '/t/:token'], (req, res) => res.sendFile(path.join(pub, 'index.html')));
 app.use('/api', (req, res) => res.status(404).json({ error: 'notFound' }));

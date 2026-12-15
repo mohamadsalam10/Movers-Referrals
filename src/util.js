@@ -3,13 +3,20 @@ const crypto = require('crypto');
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-only-session-secret-change-me';
 const ENC_KEY = crypto.createHash('sha256').update(process.env.ENCRYPTION_KEY || 'dev-only-encryption-key-change-me').digest();
 
-/** UAE mobile in any common format -> "9715XXXXXXXX", or null. */
-function normPhone(v) {
-  let d = String(v ?? '').replace(/\D/g, '');
-  if (d.startsWith('00971')) d = d.slice(5);
-  else if (d.startsWith('971')) d = d.slice(3);
-  if (d.startsWith('0')) d = d.slice(1);
-  return /^5\d{8}$/.test(d) ? '971' + d : null;
+const { parsePhoneNumberFromString } = require('libphonenumber-js/mobile');
+
+/**
+ * Any country's mobile number -> international digits without "+" (e.g. "971501234567", "447911123456"),
+ * or null if it is not a valid mobile number. Numbers without a country code are read as `country` (UAE by default).
+ */
+function normPhone(v, country = 'AE') {
+  let s = String(v ?? '').trim().replace(/[^\d+]/g, '');
+  if (!s) return null;
+  if (s.startsWith('00')) s = '+' + s.slice(2);
+  const parse = (x, c) => { try { const p = parsePhoneNumberFromString(x, c); return p && p.isValid() ? p : null; } catch (_) { return null; } };
+  let p = s.startsWith('+') ? parse(s) : parse(s, country);
+  if (!p && !s.startsWith('+') && s.length >= 10) p = parse('+' + s); // digits that already include a country code
+  return p ? p.number.slice(1) : null;
 }
 const e164 = (p) => '+' + p;
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
