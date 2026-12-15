@@ -8,8 +8,11 @@ if (!url) {
   process.exit(1);
 }
 // Render's internal connection string needs no TLS; its external one (and most hosted Postgres) does.
-const needsSsl = /sslmode=require/.test(url) || /\.render\.com|amazonaws\.com|supabase\.co|neon\.tech/.test(url);
-const pool = new Pool({ connectionString: url, ssl: needsSsl ? { rejectUnauthorized: false } : false, max: 10 });
+const needsSsl = /sslmode=require/.test(url) || /\.render\.com|amazonaws\.com|supabase\.co|neon\.tech|neon\.com/.test(url);
+// Idle connections close after 10 seconds so a scale-to-zero database (Neon free plan) can sleep.
+const pool = new Pool({ connectionString: url, ssl: needsSsl ? { rejectUnauthorized: false } : false, max: 5, idleTimeoutMillis: 10000 });
+// A database that is waking up or restarting can drop idle connections; don't crash on it.
+pool.on('error', (e) => console.warn('Postgres connection dropped:', e.message));
 
 const q = (text, params) => pool.query(text, params);
 

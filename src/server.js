@@ -185,6 +185,9 @@ function classifyReply(text) {
 }
 
 /* ================= public ================= */
+// /api/ping never touches the database, so an uptime pinger keeps the web service awake
+// without keeping a scale-to-zero database (like Neon's free plan) awake too.
+app.get('/api/ping', (req, res) => res.json({ ok: true }));
 app.get('/api/health', h(async (req, res) => { await db.q('SELECT 1'); res.json({ ok: true }); }));
 
 app.get('/api/invite/:code', h(async (req, res) => {
