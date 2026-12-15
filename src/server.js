@@ -547,10 +547,12 @@ app.post('/api/ops/password', auth('ops'), h(async (req, res) => {
 
 /* ================= pages ================= */
 const pub = path.join(__dirname, '..', 'public');
-app.get('/vendor/qrcode.js', (req, res) => res.sendFile(require.resolve('qrcode-generator/qrcode.js')));
-app.get('/vendor/phone.js', (req, res) => res.sendFile(path.join(path.dirname(require.resolve('libphonenumber-js/package.json')), 'bundle', 'libphonenumber-mobile.js')));
-app.use(express.static(pub, { index: false, maxAge: PROD ? '1h' : 0 }));
-app.get(['/', '/team', '/amb', '/ops', '/ops/*', '/j/:code', '/t/:token'], (req, res) => res.sendFile(path.join(pub, 'index.html')));
+const vendor = (file) => (req, res) => res.sendFile(file, { maxAge: 0, headers: { 'Cache-Control': 'no-cache' } });
+app.get('/vendor/qrcode.js', vendor(require.resolve('qrcode-generator/qrcode.js')));
+app.get('/vendor/phone.js', vendor(path.join(path.dirname(require.resolve('libphonenumber-js/package.json')), 'bundle', 'libphonenumber-mobile.js')));
+// Browsers check for a newer version on every load (cheap thanks to ETags), so a new deploy shows up straight away.
+app.use(express.static(pub, { index: false, maxAge: 0, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+app.get(['/', '/team', '/amb', '/ops', '/ops/*', '/j/:code', '/t/:token'], (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(pub, 'index.html')); });
 app.use('/api', (req, res) => res.status(404).json({ error: 'notFound' }));
 
 app.use((err, req, res, next) => {
