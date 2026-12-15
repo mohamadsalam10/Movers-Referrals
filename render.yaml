@@ -1,20 +1,22 @@
-# Render Blueprint, free setup: one free web service and nothing else.
-# The database is Neon's free Postgres, because Render's free Postgres is deleted after 30 days.
-# In Render: New > Blueprint > pick this repo. See README, "Deploy for free".
+# Render Blueprint, free TEST setup: a free web service and Render's free Postgres.
+# Render deletes a free database 30 days after it is created (plus a 14-day grace period),
+# so use this for testing only. In Render: New > Blueprint > pick this repo.
 services:
   - type: web
     name: movers-referrals
     runtime: node
-    plan: free               # sleeps after 15 minutes without visits; README explains the free pinger
-    region: frankfurt        # create the Neon database in AWS Europe Central (Frankfurt) to match
+    plan: free               # sleeps after 15 minutes without visits; the first visit then takes about a minute
+    region: frankfurt        # must match the database region
     buildCommand: npm ci --omit=dev
     startCommand: npm start
-    healthCheckPath: /api/ping
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL        # paste the Neon connection string
-        sync: false
+      - key: DATABASE_URL        # filled in by Render from the database below
+        fromDatabase:
+          name: movers-referrals-db
+          property: connectionString
       - key: SESSION_SECRET
         generateValue: true
       - key: ENCRYPTION_KEY      # encrypts IBANs. Never change it after go-live.
@@ -25,11 +27,17 @@ services:
         sync: false
       - key: ADMIN_PASSWORD      # 10+ characters; change it in the app after first login
         sync: false
-      - key: RESPONDIO_API_KEY   # respond.io > Workspace Settings > Integrations > Developer API
+      - key: RESPONDIO_API_KEY   # leave empty while testing without WhatsApp
         sync: false
-      - key: RESPONDIO_CHANNEL_ID  # id of your WhatsApp channel in respond.io
+      - key: RESPONDIO_CHANNEL_ID  # leave empty while testing without WhatsApp
         sync: false
-      - key: APP_URL             # optional: your custom domain, e.g. https://refer.movers.ae
+      - key: APP_URL             # leave empty to use the Render address
         sync: false
-      - key: AMB_TEMPLATE_LANGS  # languages with approved ambassador template versions
+      - key: AMB_TEMPLATE_LANGS
         value: en
+
+databases:
+  - name: movers-referrals-db
+    plan: free               # 1 GB, deleted by Render after 30 days (+14-day grace)
+    region: frankfurt
+    postgresMajorVersion: "16"
