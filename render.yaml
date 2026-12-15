@@ -33,8 +33,6 @@ services:
         sync: false
       - key: APP_URL             # leave empty to use the Render address
         sync: false
-      - key: AMB_TEMPLATE_LANGS
-        value: en
 
 databases:
   - name: movers-referrals-db

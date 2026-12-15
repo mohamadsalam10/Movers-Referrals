@@ -729,9 +729,7 @@ function opsSettings(D) {
       ${sw('rules', 'kyc', 'Match bank account name before paying', 'The account holder name must match the ambassador profile.')}</div></div>
     <div class="panel"><h2>WhatsApp through respond.io</h2>
       <div class="row" style="flex-wrap:wrap">${D.respondio.configured ? '<span class="badge st-done">API connected</span>' : '<span class="badge st-lost">API not connected</span>'}${D.respondio.webhook ? '<span class="badge st-done">Webhook token set</span>' : '<span class="badge st-booked">No webhook token</span>'}</div>
-      <div>${sw('notify', 'tenant', 'Message the tenant when they are referred', `Template <span class="code-chip">${esc(D.templates.tenant_referral)}</span> with Call me, Send me a quote and Not interested buttons.`)}
-        ${sw('notify', 'ambassador', 'Update ambassadors', `Templates <span class="code-chip">${esc(D.templates.ambassador_update)}</span> and <span class="code-chip">${esc(D.templates.reward_paid)}</span>.`)}
-        ${sw('notify', 'member', 'Update team members', `Templates <span class="code-chip">${esc(D.templates.network_joined)}</span> and <span class="code-chip">${esc(D.templates.bonus_paid)}</span>.`)}</div>
+      <div>${sw('notify', 'tenant', 'Message the tenant when they are referred', `Template <span class="code-chip">${esc(D.templates.tenant_referral)}</span> with Call me, Send me a quote and Not interested buttons. This is the only WhatsApp template the app sends.`)}</div>
       <div class="field"><label for="ru-sla">Callback promise to tenants</label><input id="ru-sla" class="inp" value="${esc(d.sla)}" ${dis} data-input="${on((e) => { d.sla = e.target.value; render(); })}"><span class="help">Used on the tenant page and in WhatsApp follow-ups, for example “within 2 working hours”.</span></div>
       <p class="help">Webhook URL for respond.io: <span class="code-chip">${esc(D.appUrl)}/webhooks/respondio/&lt;WEBHOOK_TOKEN&gt;</span>. The token is in Render under Environment.</p></div>
     ${admin ? `<div class="panel"><h2>Ops staff</h2>

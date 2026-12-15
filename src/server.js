@@ -4,14 +4,12 @@ const bcrypt = require('bcryptjs');
 const db = require('./db');
 const rio = require('./respondio');
 const { TEMPLATES } = require('./templates');
-const STATUS_LABELS = require('./status-labels.json');
 const U = require('./util');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PROD = process.env.NODE_ENV === 'production';
 const APP_URL = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const WEBHOOK_TOKEN = process.env.WEBHOOK_TOKEN || '';
-const AMB_LANGS = (process.env.AMB_TEMPLATE_LANGS || 'en').split(',').map((s) => s.trim());
 const STATUSES = ['new', 'called', 'booked', 'done', 'paid', 'lost'];
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-pin', 10);
 
@@ -86,11 +84,9 @@ async function checkLogin(kind, where, value, secret) {
 }
 
 const fillTemplate = (key, params) => TEMPLATES[key].languages.en.body.replace(/\{\{(\d+)\}\}/g, (_, n) => params[Number(n) - 1] ?? '');
-const templateLang = (lang) => (lang && AMB_LANGS.includes(lang) ? lang : 'en');
-const statusLabel = (lang, s) => ((STATUS_LABELS[templateLang(lang)] || STATUS_LABELS.en)[s === 'new' ? 'sent' : s]) || s;
 const histEntry = (s, by, note) => ({ s, at: Date.now(), by, ...(note ? { note } : {}) });
 
-/* ---------------- WhatsApp notifications (fire and forget) ---------------- */
+/* ---------------- WhatsApp: the tenant's first message (fire and forget) ---------------- */
 function later(label, fn) {
   setImmediate(() => fn().catch((e) => { console.warn(label, 'failed:', e.message); db.logEvent('wa_error', { label, error: e.message.slice(0, 300) }); }));
 }
@@ -112,45 +108,6 @@ async function sendTenantReferral(refId) {
     throw e;
   }
 }
-function notifyAmbassador(refId, status) {
-  if (!['called', 'booked', 'done'].includes(status)) return;
-  later('ambassador_update', async () => {
-    const cfg = await db.getConfig();
-    if (!rio.configured() || !cfg.notify.ambassador) return;
-    const r = (await db.q('SELECT r.tenant_name, a.name, a.phone, a.lang FROM referrals r JOIN ambassadors a ON a.id = r.ambassador_id WHERE r.id = $1', [refId])).rows[0];
-    if (!r) return;
-    await rio.upsertContact(r.phone, r.name);
-    await rio.sendTemplate(r.phone, 'ambassador_update', templateLang(r.lang), [U.firstName(r.name), U.firstName(r.tenant_name), statusLabel(r.lang, status)]);
-  });
-}
-function notifyRewardPaid(ambId, amount, count) {
-  later('reward_paid', async () => {
-    const cfg = await db.getConfig();
-    if (!rio.configured() || !cfg.notify.ambassador) return;
-    const a = (await db.q('SELECT * FROM ambassadors WHERE id = $1', [ambId])).rows[0];
-    await rio.upsertContact(a.phone, a.name);
-    await rio.sendTemplate(a.phone, 'reward_paid', templateLang(a.lang), [U.firstName(a.name), String(amount), a.iban_last4 || '----', String(count)]);
-  });
-}
-function notifyNetworkJoined(memberId, ambName) {
-  later('network_joined', async () => {
-    const cfg = await db.getConfig();
-    if (!rio.configured() || !cfg.notify.member) return;
-    const m = (await db.q('SELECT m.*, (SELECT count(*) FROM ambassadors WHERE member_id = m.id)::int AS n FROM members m WHERE id = $1', [memberId])).rows[0];
-    await rio.upsertContact(m.phone, m.name);
-    await rio.sendTemplate(m.phone, 'network_joined', 'en', [U.firstName(m.name), ambName, String(m.n)]);
-  });
-}
-function notifyBonusPaid(memberId, amount) {
-  later('bonus_paid', async () => {
-    const cfg = await db.getConfig();
-    if (!rio.configured() || !cfg.notify.member) return;
-    const m = (await db.q('SELECT * FROM members WHERE id = $1', [memberId])).rows[0];
-    await rio.upsertContact(m.phone, m.name);
-    await rio.sendTemplate(m.phone, 'bonus_paid', 'en', [U.firstName(m.name), String(amount), String(m.jobs_counted)]);
-  });
-}
-
 /* ---------------- tenant replies (web page or WhatsApp) ---------------- */
 const REPLY_NOTE = { call: 'Tenant asked for a call', quote: 'Tenant asked for a quote', stop: 'Tenant is not interested' };
 async function applyReply(ref, reply, source) {
@@ -306,7 +263,6 @@ app.post('/api/amb/register', h(async (req, res) => {
     id = (await db.q('INSERT INTO ambassadors (member_id, name, phone, role, lang, pin_hash) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [m.id, name, phone, role, lang, await bcrypt.hash(pin, 10)])).rows[0].id;
   } catch (e) { if (e.code === '23505') throw bad('taken'); throw e; }
   await db.logEvent('amb_joined', { name, member: m.name });
-  notifyNetworkJoined(m.id, name);
   setSession(res, 'amb', id);
   res.json({ ok: true });
 }));
@@ -450,7 +406,6 @@ app.post('/api/ops/referrals/:id/status', auth('ops'), h(async (req, res) => {
     await c.query('UPDATE referrals SET status = $2, history = $3, updated_at = now() WHERE id = $1', [id, status, JSON.stringify(history)]);
     await db.logEvent('status', { ref: id, tenant: r.tenant_name, status, by: req.user.name }, c);
   });
-  if (changed) notifyAmbassador(id, status);
   res.json({ ok: true });
 }));
 app.post('/api/ops/referrals/:id', auth('ops'), h(async (req, res) => {
@@ -492,7 +447,6 @@ async function payAmbassador(ambId, by) {
     await db.logEvent('payout', { name: a.name, amount, kind: 'amb', by }, c);
     return { amount, count: refs.length };
   });
-  if (out) notifyRewardPaid(ambId, out.amount, out.count);
   return out;
 }
 async function payMember(memberId, by) {
@@ -507,7 +461,6 @@ async function payMember(memberId, by) {
     await db.logEvent('payout', { name: m.name, amount, kind: 'member', by }, c);
     return { amount, count: bs.length };
   });
-  if (out) notifyBonusPaid(memberId, out.amount);
   return out;
 }
 app.post('/api/ops/payouts/amb/:id', auth('ops'), h(async (req, res) => res.json({ ok: true, result: await payAmbassador(Number(req.params.id), req.user.name) })));
@@ -563,7 +516,7 @@ app.post('/api/ops/config', auth('ops'), adminOnly, h(async (req, res) => {
     trigger: b.trigger === 'paid' ? 'paid' : 'done', schedule: ['monthly', 'biweekly', 'weekly'].includes(b.schedule) ? b.schedule : 'monthly',
     dupeDays: int(b.dupeDays, 1, 3650, cur.dupeDays), sla: str(b.sla, 80) || cur.sla,
     rules: Object.fromEntries(['dupe', 'self', 'consent', 'kyc'].map((k) => [k, !!(b.rules || {})[k]])),
-    notify: Object.fromEntries(['tenant', 'ambassador', 'member'].map((k) => [k, !!(b.notify || {})[k]]))
+    notify: { tenant: !!(b.notify || {}).tenant }
   };
   await db.setConfig(next);
   await db.logEvent('config', { by: req.user.name });

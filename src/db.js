@@ -45,7 +45,7 @@ const DEFAULT_CONFIG = {
   dupeDays: 90,
   sla: 'within 2 working hours',
   rules: { dupe: true, self: true, consent: true, kyc: false },
-  notify: { tenant: true, ambassador: true, member: true }
+  notify: { tenant: true }
 };
 async function getConfig(client) {
   const r = await (client || pool).query("SELECT value FROM settings WHERE key = 'config'");

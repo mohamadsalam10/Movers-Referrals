@@ -8,7 +8,6 @@ const { TEMPLATES, WA_LANG } = require('./templates');
 const BASE = (process.env.RESPONDIO_BASE_URL || 'https://api.respond.io/v2').replace(/\/$/, '');
 const KEY = process.env.RESPONDIO_API_KEY || '';
 const CHANNEL_ID = process.env.RESPONDIO_CHANNEL_ID ? Number(process.env.RESPONDIO_CHANNEL_ID) : null;
-const AMB_LANGS = (process.env.AMB_TEMPLATE_LANGS || 'en').split(',').map((s) => s.trim()).filter(Boolean);
 
 const configured = () => Boolean(KEY && CHANNEL_ID);
 
@@ -63,7 +62,7 @@ async function addTags(phone971, tags) {
 async function sendTemplate(phone971, key, lang, params) {
   const t = TEMPLATES[key];
   if (!t) throw new Error('Unknown template ' + key);
-  const useLang = lang && lang !== 'en' && AMB_LANGS.includes(lang) ? lang : 'en';
+  const useLang = 'en';
   const def = t.languages[useLang];
   const bodyComponent = { type: 'body', parameters: params.map((p) => ({ type: 'text', text: String(p) })) };
   // respond.io shows template messages in its inbox only when the body text is included.

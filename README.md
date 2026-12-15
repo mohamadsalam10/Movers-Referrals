@@ -56,7 +56,7 @@ To move test data from Render to your server, use `pg_dump` with the database's 
 
 1. **API key.** In respond.io go to **Workspace Settings > Integrations > Developer API**, create a token and put it in Render as `RESPONDIO_API_KEY`. The Developer API and webhooks are only on respond.io's higher plans (webhooks need Advanced or above), so check your plan first.
 2. **Channel id.** In **Workspace Settings > Channels**, open your WhatsApp channel. The number in its address bar (or channel details) is the id. Put it in Render as `RESPONDIO_CHANNEL_ID`.
-3. **Templates.** Create the five templates in `RESPONDIO_TEMPLATES.md`, wait for Meta's approval, then click **Sync** in respond.io. Until a template is approved, sends with it fail and show as "WhatsApp failed" in ops, with a "Send again" button.
+3. **Template.** Create the template in `RESPONDIO_TEMPLATES.md`, wait for Meta's approval, then click **Sync** in respond.io. Until it is approved, sends fail and show as "WhatsApp failed" in ops, with a "Send again" button.
 4. **Webhook.** In **Workspace Settings > Integrations > Webhooks**, click **Connect**, then **Add Webhook**. Choose the event **New Incoming Message** and use this URL:
    `https://<your-app>/webhooks/respondio/<WEBHOOK_TOKEN>`
    Copy `WEBHOOK_TOKEN` from Render (**Environment** tab). This is how the tenant's button taps reach the app.
@@ -64,18 +64,11 @@ To move test data from Render to your server, use `pg_dump` with the database's 
 
 ### What gets sent
 
-| When | Who | Template |
-|---|---|---|
-| An ambassador refers a tenant (with consent ticked) | Tenant | `movers_tenant_referral` |
-| Tenant taps a button | Tenant | Free-text follow-up (inside WhatsApp's 24-hour window) |
-| Ops marks a referral Contacted, Job booked or Job finished | Ambassador | `movers_ambassador_update` |
-| Ops marks a reward paid | Ambassador | `movers_reward_paid` |
-| Someone joins with a crew member's invite | Team member | `movers_network_joined` |
-| Ops marks a bonus paid | Team member | `movers_bonus_paid` |
+The app sends one WhatsApp template: `movers_tenant_referral`, to the tenant, right after an ambassador refers them (with consent ticked).
 
-Each group can be switched off in **Ops > Settings**. If respond.io is not connected, nothing is sent automatically. Ambassadors and ops then get a "Send from your WhatsApp" button with the message filled in.
+When the tenant taps a button, the app replies in free text. WhatsApp allows that within 24 hours of the tenant's last message, so no template is needed. Ambassadors and team members get no WhatsApp messages; they see updates in their apps.
 
-**Ambassador languages.** Templates go out in English by default. To message ambassadors in their own language, add language versions of `movers_ambassador_update` and `movers_reward_paid` under the same template names in respond.io. Then list the approved languages in `AMB_TEMPLATE_LANGS`, for example `en,ar,hi,ur`. Filipino uses WhatsApp code `fil`. Nepali is only used if WhatsApp offers it for your account.
+You can switch the tenant message off in **Ops > Settings**. If respond.io isn't connected, nothing is sent automatically. Ambassadors and ops then get a "Send from your WhatsApp" button with the message filled in.
 
 ## How the money works
 
