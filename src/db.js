@@ -37,14 +37,15 @@ async function migrate() {
 }
 
 const DEFAULT_CONFIG = {
-  reward: 100,                 // AED per finished job, to the ambassador
-  bonus: 250,                  // AED per bonus, to the team member
-  per: 5,                      // finished jobs per team member bonus
-  trigger: 'done',             // 'done' = job finished, 'paid' = client paid in full
-  schedule: 'monthly',
+  reward: 100,                 // AED per booked job, to the ambassador (payment work order)
+  directReward: 100,           // AED per booked job a team member referred directly (added to salary)
+  bonus: 250,                  // AED network bonus to the team member (added to salary)
+  per: 5,                      // booked jobs from their ambassadors per network bonus
   dupeDays: 90,
   sla: 'within 2 working hours',
-  rules: { dupe: true, self: true, consent: true, kyc: false },
+  autoPayout: true,            // create payouts on the 1st of each month (Dubai time)
+  strictIban: false,           // false while testing: any IBAN is accepted
+  rules: { dupe: true, self: true, consent: true },
   notify: { tenant: true }
 };
 async function getConfig(client) {

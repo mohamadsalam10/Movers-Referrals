@@ -329,3 +329,15 @@ td small { display: block; font-size: var(--xs); color: var(--muted); }
 .cc select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; border: 0; }
 .cc:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .prefix .inp { min-width: 0; }
+/* booked / declined outcome and referral source */
+.st-declined { background: var(--st-lost-bg); color: var(--st-lost-fg); }
+.src-team { background: var(--orange); color: #ffffff; }
+.src-amb { background: var(--tint-2); color: var(--fg); }
+.outcome { display: flex; gap: 8px; flex-wrap: wrap; }
+.outcome .btn { flex: 1 1 140px; }
+.outcome .btn:disabled { opacity: 1; cursor: default; }
+.segs.dark i { background: var(--tint-2); }
+.segs.dark i.on { background: var(--orange); }
+.segbar { align-self: flex-start; }
+.modal .tbl-wrap { max-height: 40vh; overflow: auto; }
+.btn.danger:hover { background: var(--st-lost-bg); }

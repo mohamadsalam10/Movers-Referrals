@@ -72,11 +72,25 @@ You can switch the tenant message off in **Ops > Settings**. If respond.io isn't
 
 ## How the money works
 
-- **Ambassador rewards.** A referral's reward is locked in at today's amount when ops marks it **Job finished**. Changing the reward later does not change jobs already finished.
-- **Client payment rule.** If **Reward becomes payable when** is set to "The client has paid in full", ops must also tick **Client paid in full** on the referral.
-- **Team member bonuses.** Each finished job counts once toward the team member's bonus. Every *N*th job creates a bonus at that day's bonus amount. Changing *N* only affects future bonuses.
-- **Payout runs.** Each person is paid in their own database transaction. A run can't pay anything twice, even if it is retried or interrupted.
-- **Bank file.** **Export bank file** downloads a CSV with full IBANs for everyone ready to pay. People without bank details, or who fail the name check, are held back.
+- **Two outcomes per referral.** In the ops console, open a referral and mark it **Booked** or **Declined**. Booked creates the payment straight away; Declined creates nothing. "Undo" moves it back to open until the payment is on a payout.
+- **Who gets what when a referral is booked:**
+  - Referred by an ambassador: the ambassador gets the ambassador reward (default AED 100). It also counts toward their team member's network bonus (default AED 250 for every 5 booked moves).
+  - Referred directly by a team member (shown as **Mover direct**): the team member gets the direct referral reward (default AED 100).
+- **Payouts on the 1st of each month (Dubai time),** for moves booked the month before. They are created automatically, or with **Create payouts now** for testing:
+  - **Ambassadors** get one **payment work order** each (for example `WO-202612-0001`) with their bank details. **Export CSV**, pay them, then **Mark paid**.
+  - **Team members** get one **salary bonus** line each: network bonuses plus direct referral rewards. **Export for payroll**, add it to their salary, then **Mark added**.
+- **Fixed amounts.** A reward is fixed when the referral is booked, so changing amounts in Settings only affects later bookings.
+- **IBANs while testing.** Any IBAN is accepted. Switch on **Check that IBANs are real** in Settings before go-live.
+
+## Team members
+
+- **Personal QR code.** Each team member's QR code and invite code are unique. Everyone who joins with it is added to their network. **Download QR code to print** saves it as an image.
+- **Add an ambassador** (Network tab) creates the account directly and shows a PIN to send on WhatsApp, for staff who can't scan.
+- **Refer a client** (Refer tab) sends the same WhatsApp template, with the team member's name as the referrer.
+
+## Deleting people
+
+In **Ops > Network**, the bin button deletes a team member or ambassador. They can no longer log in. Their past referrals and paid payouts stay in the records under their name, and unpaid rewards for them are cancelled. When you delete a team member, you choose whether their ambassadors move to another team member or are deleted too.
 
 ## Security
 

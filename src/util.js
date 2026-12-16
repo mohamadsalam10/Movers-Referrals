@@ -81,4 +81,7 @@ function parseCookies(header) {
 const randomToken = (bytes = 16) => crypto.randomBytes(bytes).toString('base64url');
 const randomPin = () => String(crypto.randomInt(1000, 10000));
 
-module.exports = { normPhone, e164, firstName, ibanValid, encrypt, decrypt, sign, verify, safeEqual, parseCookies, randomToken, randomPin };
+/** Testing mode: any IBAN-looking value (letters and digits, 5 to 34 characters). */
+function ibanLoose(raw) { return /^[A-Z0-9]{5,34}$/.test(String(raw || '').replace(/\s/g, '').toUpperCase()); }
+
+module.exports = { ibanLoose, normPhone, e164, firstName, ibanValid, encrypt, decrypt, sign, verify, safeEqual, parseCookies, randomToken, randomPin };
