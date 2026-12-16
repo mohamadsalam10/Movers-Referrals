@@ -92,6 +92,11 @@ You can switch the tenant message off in **Ops > Settings**. If respond.io isn't
 
 In **Ops > Network**, the bin button deletes a team member or ambassador. They can no longer log in. Their past referrals and paid payouts stay in the records under their name, and unpaid rewards for them are cancelled. When you delete a team member, you choose whether their ambassadors move to another team member or are deleted too.
 
+## Clearing test data
+
+- **One referral:** open it in **Ops > Referrals** and click **Delete referral**. A booked referral's payment is taken back. A referral already on a payout can't be deleted on its own.
+- **Everything:** **Ops > Settings > Testing: clear records** (admins only, type DELETE to confirm) removes all referrals, work orders, salary bonuses, opt-outs and activity. Tick the box to also delete all team members and ambassadors. Ops staff accounts and settings stay.
+
 ## Security
 
 - **Logins.** PINs and passwords are hashed with bcrypt. Logins lock for 15 minutes after 5 wrong attempts. Resetting a PIN logs that person out everywhere.

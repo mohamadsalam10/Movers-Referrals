@@ -579,6 +579,38 @@ app.post('/api/ops/referrals/:id/resend', auth('ops'), h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* testing: delete records */
+app.post('/api/ops/referrals/:id/delete', auth('ops'), h(async (req, res) => {
+  const cfg = await db.getConfig();
+  const name = await db.tx(async (c) => {
+    const r = (await c.query('SELECT * FROM referrals WHERE id = $1 FOR UPDATE', [Number(req.params.id)])).rows[0];
+    if (!r) throw new AppError(404, 'notFound');
+    if (r.payout_id) throw bad('onPayout', 'This referral is already on a payout. Use Clear records in Settings to remove test payouts.');
+    if (r.status === 'booked') await unbook(c, r, cfg); // takes back the reward and the network bonus count
+    await c.query('DELETE FROM referrals WHERE id = $1', [r.id]);
+    return r.tenant_name;
+  });
+  await db.logEvent('ref_deleted', { tenant: name, by: req.user.name });
+  res.json({ ok: true });
+}));
+app.post('/api/ops/clear', auth('ops'), adminOnly, h(async (req, res) => {
+  if (req.body.confirm !== 'DELETE') throw bad('confirm', 'Type DELETE to confirm.');
+  const people = req.body.people === true;
+  await db.tx(async (c) => {
+    await c.query('DELETE FROM referrals');
+    await c.query('DELETE FROM member_bonuses');
+    await c.query('DELETE FROM payouts');
+    await c.query('DELETE FROM payout_runs');
+    await c.query('DELETE FROM optouts');
+    await c.query('DELETE FROM events');
+    await c.query('UPDATE members SET jobs_counted = 0');
+    if (people) { await c.query('DELETE FROM ambassadors'); await c.query('DELETE FROM members'); }
+  });
+  lastAutoCheck = periodOf(monthStart(Date.now()) - 1); // don't recreate last month's empty run straight away
+  await db.logEvent('cleared', { people, by: req.user.name });
+  res.json({ ok: true });
+}));
+
 /* payouts */
 app.post('/api/ops/payouts/run', auth('ops'), h(async (req, res) => {
   const now = Date.now();

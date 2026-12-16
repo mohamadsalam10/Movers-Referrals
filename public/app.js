@@ -697,6 +697,8 @@ function eventText(e) {
     case 'wo_paid': return `${esc(d.by)} paid ${esc(d.wo || 'a work order')} to <b>${esc(d.name)}</b> ${aed(d.amount)}`;
     case 'salary_added': return `${esc(d.by)} added ${aed(d.amount)} to <b>${esc(d.name)}</b>’s salary`;
     case 'payout': return `${esc(d.by)} paid <b>${esc(d.name)}</b> ${aed(d.amount)}`;
+    case 'ref_deleted': return `${esc(d.by)} deleted the referral for ${esc(d.tenant)}`;
+    case 'cleared': return `${esc(d.by)} cleared all ${d.people ? 'records and people' : 'referrals and payouts'}`;
     case 'deleted': return `${esc(d.by)} deleted ${esc(d.kind)} <b>${esc(d.name)}</b>`;
     case 'bank': return `<b>${esc(d.amb)}</b> added bank details`;
     case 'pin_reset': return `${esc(d.by)} reset the PIN for ${esc(d.name)}`;
@@ -795,6 +797,8 @@ function opsDrawer(D, id) {
         <button type="button" class="btn secondary sm" style="align-self:flex-start" ${o.note.trim() ? '' : 'disabled'} data-click="${run(async () => { await api('/ops/referrals/' + r.id + '/note', { text: o.note.trim() }); o.note = ''; }, 'Note added.')}">Add note</button>
         ${(r.notes || []).map((n) => `<div class="card small" style="padding:12px">${esc(n.text)}<div class="xs muted">${esc(n.by || '')}, ${esc(fullDate(n.at))}</div></div>`).join('')}</section>
       <section><h3>History</h3><div class="timeline">${(r.history || []).map((h) => `<div>${esc(histLabel(h))}<small>${esc(fullDate(h.at))}${h.by && !['tenant', 'ambassador', 'team member', 'system'].includes(h.by) ? ', ' + esc(h.by) : ''}</small></div>`).join('')}</div></section>
+      <section><h3>Delete</h3>${r.payoutId ? '<p class="small muted">This referral is on a payout, so it can’t be deleted on its own. To remove test payouts, use Clear records in Settings.</p>' : `
+        <button type="button" class="btn danger sm" style="align-self:flex-start" data-k="del-ref" data-click="${on(() => { ui.modal = { title: `Delete ${r.tenantName}?`, body: `<p>The referral is removed for good.${r.status === 'booked' ? ' Its payment is cancelled.' : ''} The client can then be referred again.</p>`, actions: [{ label: 'Cancel' }, { label: 'Delete referral', primary: true, run: async () => { try { await api('/ops/referrals/' + r.id + '/delete', {}); ui.ops.open = null; toast('Referral deleted.'); await loadOps(true); } catch (e) { toast(e.message || 'Could not delete.', true); } } }] }; render(); })}">${ic('trash', 18)}Delete referral</button>`}</section>
     </div></aside>`;
 }
 
@@ -930,6 +934,17 @@ function opsSettings(D) {
       <div>${sw('notify', 'tenant', 'Message the tenant when they are referred', `Template <span class="code-chip">${esc(D.templates.tenant_referral)}</span> with Call me, Send me a quote and Not interested buttons. This is the only WhatsApp template the app sends.`)}</div>
       <div class="field"><label for="ru-sla">Callback promise to tenants</label><input id="ru-sla" class="inp" value="${esc(d.sla)}" ${dis} data-input="${on((e) => { d.sla = e.target.value; render(); })}"><span class="help">Used on the tenant page and in WhatsApp follow-ups, for example “within 2 working hours”.</span></div>
       <p class="help">Webhook URL for respond.io: <span class="code-chip">${esc(D.appUrl)}/webhooks/respondio/&lt;WEBHOOK_TOKEN&gt;</span>. The token is in Render under Environment.</p></div>
+    ${admin ? `<div class="panel"><h2>Testing: clear records</h2>
+      <p class="small">Deletes all referrals, payment work orders, salary bonuses, opt-outs and activity. Use it to start again after testing. It can’t be undone.</p>
+      <label class="consent"><input id="clr-people" type="checkbox"><span>Also delete all team members and ambassadors</span></label>
+      <button type="button" class="btn danger sm" style="align-self:flex-start" data-k="clear-all" data-click="${on(() => {
+        const people = !!(document.getElementById('clr-people') || {}).checked;
+        ui.modal = { title: people ? 'Clear all records and people?' : 'Clear all referrals and payouts?',
+          body: `<p>This deletes ${plural(D.referrals.length, 'referral', 'referrals')} and ${plural(D.payouts.length, 'payout', 'payouts')}${people ? `, plus ${plural(D.members.length, 'team member', 'team members')} and ${plural(D.ambassadors.length, 'ambassador', 'ambassadors')}` : ''}. Ops staff accounts and settings stay.</p><div class="field"><label for="clr-confirm">Type DELETE to confirm</label><input id="clr-confirm" class="inp sm" autocomplete="off"></div>`,
+          actions: [{ label: 'Cancel' }, { label: 'Clear records', primary: true, run: async () => {
+            const v = ((document.getElementById('clr-confirm') || {}).value || '').trim();
+            try { await api('/ops/clear', { confirm: v, people }); toast('Records cleared.'); await loadOps(true); } catch (e) { toast(e.message || 'Could not clear.', true); } } }] };
+        render(); })}">${ic('trash', 18)}Clear records</button></div>` : ''}
     ${admin ? `<div class="panel"><h2>Ops staff</h2>
       <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>${D.staff.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${esc(u.role)}${u.active ? '' : ', inactive'}</td><td>${u.id === D.me.id ? '<span class="muted xs">You</span>' : `<button type="button" class="btn ghost xs" data-click="${run(() => api('/ops/staff/' + u.id + '/active', { active: !u.active }), u.active ? u.name + ' can no longer log in.' : u.name + ' can log in again.')}">${u.active ? 'Deactivate' : 'Activate'}</button>`}</td></tr>`).join('')}</tbody></table></div>
       <div class="settings">
