@@ -169,3 +169,4 @@ UPDATE referrals SET status = 'new' WHERE status = 'called' OR (status = 'booked
 UPDATE referrals SET status = 'declined' WHERE status = 'lost';
 UPDATE referrals r SET referrer_name = a.name FROM ambassadors a WHERE r.ambassador_id = a.id AND r.referrer_name IS NULL;
 UPDATE referrals r SET member_name = m.name FROM members m WHERE r.member_id = m.id AND r.member_name IS NULL;
+ALTER TABLE referrals ADD COLUMN IF NOT EXISTS wa_attempts int NOT NULL DEFAULT 0;

@@ -19,7 +19,10 @@ class RespondError extends Error {
   }
 }
 
-async function call(method, path, body, attempt = 0) {
+// respond.io answers 449 ("queued, retry") while a contact it has just created is still being set up,
+// and can briefly answer 404 for a brand-new contact. Both clear within seconds, so we wait and retry.
+const WAITS = { 429: [2, 5, 10], 449: [2, 4, 8, 15, 30], 404: [2, 4, 8, 15] };
+async function call(method, path, body, opts = {}, attempt = 0) {
   const res = await fetch(BASE + path, {
     method,
     headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -28,14 +31,11 @@ async function call(method, path, body, attempt = 0) {
   });
   const text = await res.text();
   let data; try { data = text ? JSON.parse(text) : {}; } catch (_) { data = text; }
-  if (res.status === 429 && attempt < 2) {
-    const wait = Math.min(10, Number(res.headers.get('retry-after')) || 2) * 1000;
-    await new Promise((r) => setTimeout(r, wait));
-    return call(method, path, body, attempt + 1);
-  }
-  if (res.status >= 500 && attempt < 1) {
-    await new Promise((r) => setTimeout(r, 1000));
-    return call(method, path, body, attempt + 1);
+  const waits = res.status >= 500 ? [1, 3] : (res.status === 404 && !opts.retry404) ? null : WAITS[res.status];
+  if (waits && attempt < waits.length) {
+    const hinted = Number(res.headers.get('retry-after'));
+    await new Promise((r) => setTimeout(r, Math.min(30, hinted > 0 ? hinted : waits[attempt]) * 1000));
+    return call(method, path, body, opts, attempt + 1);
   }
   if (!res.ok) throw new RespondError(res.status, data);
   return data;
@@ -52,7 +52,7 @@ async function upsertContact(phone, fullName) {
 }
 
 async function addTags(phone, tags) {
-  try { await call('POST', `/contact/${ident(phone)}/tag`, tags); } catch (e) { console.warn('respond.io tag failed:', e.message); }
+  try { await call('POST', `/contact/${ident(phone)}/tag`, tags, { retry404: true }); } catch (e) { console.warn('respond.io tag failed:', e.message); }
 }
 
 /**
@@ -74,7 +74,7 @@ async function sendTemplate(phone, key, lang, params) {
       template: { name: t.name, languageCode: WA_LANG[useLang] || 'en', components: [bodyComponent] }
     }
   };
-  return call('POST', `/contact/${ident(phone)}/message`, payload);
+  return call('POST', `/contact/${ident(phone)}/message`, payload, { retry404: true });
 }
 
 /** Free-form text. Only delivered inside WhatsApp's 24-hour window after the contact last wrote to you. */

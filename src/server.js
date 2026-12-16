@@ -109,7 +109,7 @@ async function sendTenantReferral(refId) {
     await db.q("UPDATE referrals SET wa_status = 'sent', wa_error = NULL, wa_message_id = $2 WHERE id = $1", [refId, out && out.messageId ? String(out.messageId) : null]);
     rio.addTags(r.tenant_phone, ['movers-referral']);
   } catch (e) {
-    await db.q("UPDATE referrals SET wa_status = 'failed', wa_error = $2 WHERE id = $1", [refId, e.message.slice(0, 500)]);
+    await db.q("UPDATE referrals SET wa_status = 'failed', wa_error = $2, wa_attempts = wa_attempts + 1 WHERE id = $1", [refId, e.message.slice(0, 500)]);
     throw e;
   }
 }
@@ -265,6 +265,13 @@ async function createPayoutRun({ cutoff, period, auto, by }) {
     await db.logEvent('payout_run', { period, total, workOrders, salaryLines, auto, by }, c);
     return { runId, period, total, workOrders, salaryLines };
   });
+}
+// Sends that still failed because respond.io was busy (449/404/429/5xx) are tried again every 5 minutes, up to 3 times.
+async function retryFailedSends() {
+  if (!rio.configured()) return;
+  const rows = (await db.q(`SELECT id FROM referrals WHERE wa_status = 'failed' AND wa_attempts < 4 AND created_at > now() - interval '1 day'
+    AND (wa_error LIKE 'respond.io 449%' OR wa_error LIKE 'respond.io 404%' OR wa_error LIKE 'respond.io 429%' OR wa_error LIKE 'respond.io 5%' OR wa_error NOT LIKE 'respond.io%')`)).rows;
+  for (const r of rows) { try { await sendTenantReferral(r.id); } catch (e) { console.warn('WhatsApp retry failed for referral', r.id, e.message); } }
 }
 let lastAutoCheck = '';
 async function autoPayoutCheck() {
@@ -788,5 +795,6 @@ app.use((err, req, res, next) => {
   // Payouts are created on the 1st of each month (Dubai time). Checked at start-up and every 30 minutes.
   const tick = () => autoPayoutCheck().catch((e) => console.warn('auto payout failed:', e.message));
   tick(); setInterval(tick, 30 * 60 * 1000);
+  setInterval(() => retryFailedSends().catch((e) => console.warn('WhatsApp retry failed:', e.message)), 5 * 60 * 1000);
   app.listen(PORT, () => console.log(`movers.ae referrals listening on ${PORT} (${APP_URL}); respond.io ${rio.configured() ? 'connected' : 'not configured'}`));
 })().catch((e) => { console.error('Startup failed:', e); process.exit(1); });
