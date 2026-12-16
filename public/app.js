@@ -133,7 +133,7 @@ const S = { member: undefined, amb: undefined, ops: undefined, invite: {}, tenan
 const ui = {
   path: location.pathname, focusNext: null, toast: null, modal: null,
   team: { screen: 'login', tab: 'share', lang: 'hi', name: '', phone: '', cc: 'AE', pin: '', team: 'moving', copied: false, busy: false, err: '',
-    rName: '', rPhone: '', rcc: 'AE', rConsent: false, rLast: null, rErr: '', addAmb: false, added: null, aName: '', aPhone: '', acc: 'AE', aRole: 0, aLang: 'hi', aErr: '' },
+    rName: '', rPhone: '', rcc: 'AE', rConsent: false, rLast: null, rErr: '' },
   amb: { screen: 'home', after: 'home', lang: ls.get('amb.lang'), name: '', role: 0, phone: '', cc: 'AE', pin: '', tName: '', tPhone: '', tcc: 'AE', tProblem: null, consent: false, holder: '', bankName: BANKS[0], iban: '', busy: false, err: '', last: null, saved: false, seenLang: false, showInvite: false },
   tenant: { step: 'choose', date: '', from: '', to: '', size: SIZES[1], busy: false },
   ops: { payFilter: 'open', email: '', password: '', q: '', filter: 'all', open: null, job: '', note: '', netQ: '', draft: null, busy: false, err: '', staff: { name: '', email: '', password: '', role: 'staff' }, pw: { current: '', next: '' } }
@@ -279,7 +279,7 @@ function viewHome() {
     <h1>Referral network</h1>
     <p>Moving and storage crews sign up building staff as ambassadors. Ambassadors and crews refer clients who are about to move. When the move is booked, they get paid.</p></div></header>
     <main class="wrap"><div class="apps">
-      ${card('/team', 'truck', 'Team app', 'For moving and storage crews. Share your QR code, add ambassadors, refer clients and track your salary bonus.', 'Open team app')}
+      ${card('/team', 'truck', 'Team app', 'For moving and storage crews. Invite ambassadors with your QR code, refer clients and track your salary bonus.', 'Open team app')}
       ${card('/amb', 'building', 'Ambassador app', 'For watchmen and building staff, in 8 languages. Refer tenants and get paid for every booked move.', 'Open ambassador app')}
       ${card('/ops', 'chart', 'Ops console', 'For movers.ae operations. Work the referral pipeline, run payouts and manage the rules.', 'Open ops console')}
     </div>
@@ -357,13 +357,11 @@ function viewTeam() {
   } else if (s.tab === 'refer') {
     if (s.rLast) {
       const r = s.rLast;
-      const wa = r.manualText ? 'https://wa.me/' + r.tenantPhone + '?text=' + encodeURIComponent(r.manualText) : null;
       body = `<div style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;padding-top:16px">
         <span class="done-ic">${ic('check', 52, 2.5)}</span><h1>Referral sent</h1>
-        <p style="font-size:var(--lg);line-height:1.5">${wa ? `Send ${esc(firstName(r.name))} the WhatsApp message now.` : `We sent ${esc(firstName(r.name))} a WhatsApp message.`} You get ${aed(c.directReward)} added to your salary when the move is booked.</p>
+        <p style="font-size:var(--lg);line-height:1.5">movers.ae will contact ${esc(firstName(r.name))}. You get ${aed(c.directReward)} added to your salary when the move is booked.</p>
         <div style="width:100%;display:flex;flex-direction:column;gap:10px;margin-top:8px">
-          ${wa ? `<a class="btn primary xl" href="${esc(wa)}" target="_blank" rel="noopener">${ic('chat', 22)}Send on WhatsApp</a>` : ''}
-          <button type="button" class="btn ${wa ? 'secondary' : 'primary'} xl" data-click="${on(() => { s.rLast = null; s.rName = ''; s.rPhone = ''; s.rConsent = false; render(); })}">Refer another client</button></div></div>`;
+          <button type="button" class="btn primary xl" data-click="${on(() => { s.rLast = null; s.rName = ''; s.rPhone = ''; s.rConsent = false; render(); })}">Refer another client</button></div></div>`;
     } else {
       const tp = toE164(s.rPhone, s.rcc);
       const ok = s.rName.trim().length > 1 && tp && (!c.consent || s.rConsent) && !s.busy;
@@ -374,70 +372,36 @@ function viewTeam() {
         catch (e) { s.rErr = errOf(e); }
         s.busy = false; render();
       });
-      const preview = c.previewTemplate.replace('{{1}}', firstName(s.rName) || 'Sara').replace('{{2}}', me.name);
       body = `<h1>Refer a client</h1><p class="sub">Know someone who is moving? You get <b>${aed(c.directReward)}</b> added to your salary when the move is booked.</p>
         <div class="field"><label for="rc-n">Client name</label><input id="rc-n" class="inp" autocomplete="off" value="${esc(s.rName)}" data-input="${on((e) => { s.rName = e.target.value; s.rErr = ''; render(); })}"></div>
         <div class="field"><label for="rc-p">Client WhatsApp number</label>${phoneInput('rc-p', s, 'rPhone', 'rcc', s.rcc === 'AE' ? '55 987 6543' : '')}${phoneProblem(s.rPhone, s.rcc, s.rPhoneTouched) ? '<span class="err-text">Enter a valid mobile number for this country.</span>' : ''}</div>
-        <div class="wa-preview"><span class="to">The client gets this WhatsApp message</span><div class="bub"><span class="from">movers.ae</span>${esc(preview)}</div></div>
         ${c.consent ? `<label class="consent"><input id="rc-c" type="checkbox" ${s.rConsent ? 'checked' : ''} data-change="${on((e) => { s.rConsent = e.target.checked; render(); })}"><span>The client agreed that movers.ae can contact them on WhatsApp.</span></label>` : ''}
         ${s.rErr ? `<div class="alert err" role="alert">${ic('alert')}${esc(s.rErr)}</div>` : ''}
-        <button type="button" class="btn primary xl" ${ok ? '' : 'disabled'} data-click="${send}">${s.busy ? spin : ic('send', 22)}Send WhatsApp message</button>
+        <button type="button" class="btn primary xl" ${ok ? '' : 'disabled'} data-click="${send}">${s.busy ? spin : ic('send', 22)}Send referral</button>
         <div class="list"><h2>My referrals</h2>${S.member.referrals.map((r) => `<div class="ref"><div class="who"><b>${esc(r.tenantName)}</b><span>${esc(relDate(r.createdAt))}${r.reward ? ', ' + aed(r.reward) : ''}</span></div>${statusBadge(r.status === 'declined' ? 'declined' : r.status, TEAM_STATUS[r.status])}</div>`).join('') || '<p class="muted small">No referrals yet.</p>'}</div>`;
     }
   } else if (s.tab === 'network') {
-    if (s.added) {
-      const a = s.added;
-      const msg = `Hi ${firstName(a.name)}, you are now a movers.ae ambassador. Log in at ${a.loginUrl} with your WhatsApp number and PIN ${a.pin}. Refer tenants who are moving and get paid for every booked move.`;
-      body = `<div style="display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding-top:8px">
-        <span class="done-ic">${ic('check', 52, 2.5)}</span><h1>${esc(firstName(a.name))} is in your network</h1>
-        <p>Send them their login details. The PIN is shown only once.</p>
-        <div class="card" style="width:100%"><div class="muted small">Login PIN</div><div class="code" style="font-size:var(--x3);letter-spacing:0.3em">${esc(a.pin)}</div></div>
-        <div style="width:100%;display:flex;flex-direction:column;gap:10px">
-          <a class="btn primary xl" href="${esc('https://wa.me/' + a.phone + '?text=' + encodeURIComponent(msg))}" target="_blank" rel="noopener">${ic('chat', 22)}Send login details on WhatsApp</a>
-          <button type="button" class="btn secondary xl" data-click="${on(() => { s.added = null; s.addAmb = true; s.aName = ''; s.aPhone = ''; render(); })}">Add another ambassador</button>
-          <button type="button" class="linkbtn" data-click="${on(() => { s.added = null; s.addAmb = false; render(); })}">Done</button></div></div>`;
-    } else if (s.addAmb) {
-      const ap = toE164(s.aPhone, s.acc);
-      const ok = s.aName.trim().length > 1 && ap && !s.busy;
-      const add = on(async () => {
-        if (!ok) return;
-        s.busy = true; s.aErr = ''; render();
-        try { const r = await api('/member/ambassadors', { name: s.aName.trim(), phone: ap, role: s.aRole, lang: s.aLang }); s.added = { ...r, name: s.aName.trim() }; window.scrollTo(0, 0); loadMember(true); }
-        catch (e) { s.aErr = errOf(e); }
-        s.busy = false; render();
-      });
-      body = `<button type="button" class="back" data-click="${on(() => { s.addAmb = false; s.aErr = ''; render(); })}">${ic('back', 22)}Back</button>
-        <h1>Add an ambassador</h1><p class="sub">For building staff who can’t scan your QR code. They get a PIN to log in.</p>
-        <div class="field"><label for="aa-n">Their name</label><input id="aa-n" class="inp" autocomplete="off" value="${esc(s.aName)}" data-input="${on((e) => { s.aName = e.target.value; s.aErr = ''; render(); })}"></div>
-        <div class="field"><label for="aa-p">Their WhatsApp number</label>${phoneInput('aa-p', s, 'aPhone', 'acc')}${phoneProblem(s.aPhone, s.acc, s.aPhoneTouched) ? '<span class="err-text">Enter a valid mobile number for this country.</span>' : ''}</div>
-        <div class="field"><span class="lbl">Their job</span><div class="chips">${ROLES_EN.map((r, i) => `<button type="button" class="chip" data-k="ar-${i}" aria-pressed="${s.aRole === i}" data-click="${on(() => { s.aRole = i; render(); })}">${esc(r)}</button>`).join('')}</div></div>
-        <div class="field"><label for="aa-l">Language</label><select id="aa-l" class="inp" data-change="${on((e) => { s.aLang = e.target.value; })}">${TEAM_LANGS.map((l) => `<option value="${l.id}" ${l.id === s.aLang ? 'selected' : ''}>${esc(l.en)} (${esc(l.native)})</option>`).join('')}</select></div>
-        ${s.aErr ? `<div class="alert err" role="alert">${ic('alert')}${esc(s.aErr)}</div>` : ''}
-        <button type="button" class="btn primary xl" ${ok ? '' : 'disabled'} data-click="${add}">${s.busy ? spin : ic('userPlus', 22)}Add ambassador</button>`;
-    } else {
+    {
       const list = S.member.ambassadors;
       body = `<h1>My network</h1>
         <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
           <div class="stat"><span class="num">${list.length}</span><span>Ambassadors</span></div>
           <div class="stat"><span class="num">${st.refs}</span><span>Their referrals</span></div>
           <div class="stat"><span class="num">${st.jobs}</span><span>Booked moves</span></div></div>
-        <button type="button" class="btn primary xl" data-k="add-amb" data-click="${on(() => { s.addAmb = true; s.aErr = ''; s.aLang = s.lang; render(); })}">${ic('userPlus', 22)}Add an ambassador</button>
+        <button type="button" class="btn primary xl" data-click="${on(() => { s.tab = 'share'; window.scrollTo(0, 0); render(); })}">${ic('qr', 22)}Invite with my QR code</button>
         <div class="list">${list.map((a) => `<div class="person"><span class="ava">${esc(initials(a.name))}</span><div class="who"><b>${esc(a.name)}</b><span>${esc(ROLES_EN[a.role] || '')}, joined ${esc(relDate(a.createdAt))}${a.active ? '' : ', paused'}</span></div><div class="end"><b>${a.jobs} booked</b>${a.refs} referred</div></div>`).join('')
-          || '<div class="empty"><b>No ambassadors yet</b>Add one here, or show your QR code on the Invite tab.</div>'}</div>`;
+          || '<div class="empty"><b>No ambassadors yet</b>Building staff join by scanning your QR code on the Invite tab.</div>'}</div>`;
     }
   } else if (s.tab === 'rewards') {
-    const per = Math.max(1, c.per);
     body = `<h1>My rewards</h1>
       <div class="inverted"><span class="small" style="font-weight:500">Next salary bonus</span><span class="num" style="font-size:var(--x3)">${aed(st.nextSalary)}</span>
         <span style="font-weight:600">Added to your salary on ${esc(dateLong(c.nextPayout))}</span></div>
       <div class="card stack"><b>Direct referrals</b><p class="small">${aed(c.directReward)} for every booked move you refer yourself, on the Refer tab.</p></div>
-      <div class="card stack"><b>Network bonus</b><p class="small">${aed(c.bonus)} for every ${per} booked moves referred by your ambassadors.</p>
-        <div class="segs dark" role="img" aria-label="${st.progress} of ${per} booked moves">${Array.from({ length: per }, (_, i) => `<i class="${i < st.progress ? 'on' : ''}"></i>`).join('')}</div>
-        <span class="small" style="font-weight:600">${st.progress} of ${per} booked moves. ${per - st.progress} to go.</span></div>
+      <div class="card stack"><b>Your ambassadors’ referrals</b><p class="small">${aed(c.bonus)} for every booked move referred by an ambassador you invited.</p></div>
       <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         <div class="stat"><span class="num">${aed(st.added)}</span><span>Added to salary so far</span></div>
         <div class="stat"><span class="num">${st.jobs}</span><span>Booked moves in your network</span></div></div>
-      <div class="list"><h2>Salary bonuses</h2>${S.member.payouts.map((p) => `<div class="ref"><div class="who"><b>${aed(p.amount)}</b><span>${esc(monthName(p.period))}${p.detail && p.detail.direct ? `, ${plural(p.detail.direct, 'direct referral', 'direct referrals')}` : ''}${p.detail && p.detail.bonuses ? `, ${plural(p.detail.bonuses, 'network bonus', 'network bonuses')}` : ''}</span></div>${p.status === 'open' ? statusBadge('booked', 'To be added') : statusBadge('done', 'Added to salary')}</div>`).join('') || '<p class="muted small">Nothing yet. Bonuses are added to your salary on the 1st of each month.</p>'}</div>`;
+      <div class="list"><h2>Salary bonuses</h2>${S.member.payouts.map((p) => `<div class="ref"><div class="who"><b>${aed(p.amount)}</b><span>${esc(monthName(p.period))}${p.detail && p.detail.direct ? `, ${plural(p.detail.direct, 'direct referral', 'direct referrals')}` : ''}${p.detail && p.detail.bonuses ? `, ${plural(p.detail.bonuses, 'ambassador move', 'ambassador moves')}` : ''}</span></div>${p.status === 'open' ? statusBadge('booked', 'To be added') : statusBadge('done', 'Added to salary')}</div>`).join('') || '<p class="muted small">Nothing yet. Bonuses are added to your salary on the 1st of each month.</p>'}</div>`;
   } else {
     body = `<h1>Profile</h1>
       <div class="card stack"><div class="row"><span class="ava o">${esc(initials(me.name))}</span><div class="who"><b>${esc(me.name)}</b><span>${me.team === 'storage' ? 'Storage team' : 'Moving team'}</span></div></div>
@@ -521,11 +485,11 @@ function viewAmb(inviteCode) {
 
   if (s.screen === 'refer') {
     const tp = toE164(s.tPhone, s.tcc);
-    const ok = s.tName.trim().length > 1 && tp && !s.busy;
+    const ok = s.tName.trim().length > 1 && tp && (!c.consent || s.consent) && !s.busy;
     const next = on(async () => {
       if (!ok) return;
       s.busy = true; render();
-      try { const r = await api('/amb/check-tenant', { phone: tp }); if (r.ok) { s.consent = false; s.screen = 'preview'; window.scrollTo(0, 0); } else s.err = r.reason; }
+      try { s.last = await api('/amb/referrals', { tenantName: s.tName, tenantPhone: tp, consent: s.consent }); s.screen = 'sent'; window.scrollTo(0, 0); loadAmb(true); }
       catch (e) { fail(e); }
       s.busy = false; render();
     });
@@ -533,34 +497,15 @@ function viewAmb(inviteCode) {
       <div class="field"><label for="ar-n">${esc(t.tName)}</label><input id="ar-n" class="inp" value="${esc(s.tName)}" data-input="${on(setF('tName'))}"></div>
       <div class="field"><label for="ar-p">${esc(t.tPhone)}</label>${phoneInput('ar-p', s, 'tPhone', 'tcc', s.tcc === 'AE' ? '55 987 6543' : '')}
         ${phoneProblem(s.tPhone, s.tcc, s.tPhoneTouched) ? `<span class="err-text">${esc(t.badPhone)}</span>` : ''}</div>
-      ${err}<button type="button" class="btn primary xl" ${ok ? '' : 'disabled'} data-click="${next}">${s.busy ? spin : ''}${esc(t.next)}</button>`);
-  }
-  if (s.screen === 'preview') {
-    const tp = toE164(s.tPhone, s.tcc);
-    const text = c.previewTemplate.replace('{{1}}', firstName(s.tName)).replace('{{2}}', me.name);
-    const can = (!c.consent || s.consent) && !s.busy;
-    const send = on(async () => {
-      if (!can) return;
-      s.busy = true; render();
-      try { s.last = await api('/amb/referrals', { tenantName: s.tName, tenantPhone: tp, consent: s.consent }); s.screen = 'sent'; window.scrollTo(0, 0); loadAmb(true); }
-      catch (e) { fail(e); }
-      s.busy = false; render();
-    });
-    return wrap(`${back(t.change, 'refer')}<h1 style="font-size:var(--xl)">${esc(t.check)}</h1>
-      <div class="wa-preview" dir="ltr"><span class="to">To: ${esc(s.tName.trim())}, ${esc(fmtPhone(tp.slice(1)))}</span><div class="bub" lang="en"><span class="from">movers.ae</span>${esc(text)}</div>
-        <div class="stack" style="gap:4px">${['Call me', 'Send me a quote', 'Not interested'].map((b) => `<span class="bub" style="text-align:center;color:#027eb5;font-weight:500;padding:8px">${b}</span>`).join('')}</div></div>
       ${c.consent ? `<label class="consent"><input id="ap-c" type="checkbox" ${s.consent ? 'checked' : ''} data-change="${on((e) => { s.consent = e.target.checked; render(); })}"><span>${esc(t.consent)}</span></label>` : ''}
-      ${err}<button type="button" class="btn primary xl" ${can ? '' : 'disabled'} data-click="${send}">${s.busy ? spin : ic('send', 22)}${esc(t.send)}</button>`);
+      ${err}<button type="button" class="btn primary xl" ${ok ? '' : 'disabled'} data-click="${next}">${s.busy ? spin : ic('send', 22)}${esc(t.send)}</button>`);
   }
   if (s.screen === 'sent') {
-    const r = s.last || {};
-    const wa = r.manualText ? 'https://wa.me/' + r.tenantPhone + '?text=' + encodeURIComponent(r.manualText) : null;
     return wrap(`<div style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;padding-top:16px">
       <span class="done-ic">${ic('check', 52, 2.5)}</span><h1>${esc(t.sentT)}</h1>
       <p style="font-size:var(--lg);line-height:1.5">${esc(fill(t.sentS, { t: s.tName.trim(), a: c.reward }))}</p>
       <div style="width:100%;display:flex;flex-direction:column;gap:10px;margin-top:8px">
-        ${wa ? `<a class="btn primary xl" href="${esc(wa)}" target="_blank" rel="noopener">${ic('chat', 22)}${esc(t.waSend)}</a>` : ''}
-        <button type="button" class="btn ${wa ? 'secondary' : 'primary'} xl" data-click="${goS('refer', { tName: '', tPhone: '', consent: false })}">${esc(t.another)}</button>
+        <button type="button" class="btn primary xl" data-click="${goS('refer', { tName: '', tPhone: '', consent: false })}">${esc(t.another)}</button>
         <button type="button" class="linkbtn" data-click="${goS('home')}">${esc(t.home)}</button></div></div>`);
   }
   if (s.screen === 'bank') {
@@ -855,7 +800,7 @@ function opsPayouts(D) {
     <div class="top"><h2>Team member salary bonuses</h2><div class="acts">
       <a class="btn ghost sm" href="/api/ops/payouts/export/salary.csv${showAll ? '?all=1' : ''}" download>${ic('file', 18)}Export for payroll</a>
       <button type="button" class="btn secondary sm" ${openSal.length ? '' : 'disabled'} data-click="${closeAll('member')}">Mark all added</button></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Month</th><th>Team member</th><th>Network bonuses</th><th>Direct referrals</th><th>Add to salary</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th>Month</th><th>Team member</th><th>Ambassador moves</th><th>Direct referrals</th><th>Add to salary</th><th>Status</th><th></th></tr></thead><tbody>
       ${salList.map((p) => { const d = p.detail || {}; return `<tr><td><button type="button" class="cellbtn" data-click="${on(() => viewPayout(p))}">${esc(monthName(p.period))}</button></td><td><b>${esc(p.payeeName || '')}</b></td><td>${d.bonuses || 0}<small>${aed(d.bonusAmt || 0)}</small></td><td>${d.direct || 0}<small>${aed(d.directAmt || 0)}</small></td><td><b>${aed(p.amount)}</b></td><td>${pStatus(p)}</td>
         <td>${p.status === 'open' ? `<button type="button" class="btn secondary xs" data-k="sal-${p.id}" data-click="${run(() => api('/ops/payouts/' + p.id + '/close', {}), 'Marked as added to ' + p.payeeName + '’s salary.')}">Mark added</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table>${salList.length ? '' : `<div class="empty">${showAll ? 'No salary bonuses yet.' : 'Nothing to add to salaries.'}</div>`}</div>
@@ -918,8 +863,7 @@ function opsSettings(D) {
     <div class="panel"><h2>Rewards</h2><div class="settings">
       ${num('ru-r', 'Ambassador reward per booked move (AED)', 'reward', 0, 10)}
       ${num('ru-dr', 'Team member reward per direct referral booked (AED)', 'directReward', 0, 10)}
-      ${num('ru-b', 'Team member network bonus (AED)', 'bonus', 0, 10)}
-      ${num('ru-p', 'Booked moves from their ambassadors per network bonus', 'per', 1, 1)}
+      ${num('ru-b', 'Team member reward per booked move from their ambassadors (AED)', 'bonus', 0, 10)}
       ${num('ru-d', 'Days a client number stays with whoever referred it first', 'dupeDays', 1, 1)}</div>
       <p class="help">The payment is created when a referral is marked Booked. Changing an amount applies to bookings from now on.</p></div>
     <div class="panel"><h2>Payouts</h2><div>

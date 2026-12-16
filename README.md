@@ -74,19 +74,18 @@ You can switch the tenant message off in **Ops > Settings**. If respond.io isn't
 
 - **Two outcomes per referral.** In the ops console, open a referral and mark it **Booked** or **Declined**. Booked creates the payment straight away; Declined creates nothing. "Undo" moves it back to open until the payment is on a payout.
 - **Who gets what when a referral is booked:**
-  - Referred by an ambassador: the ambassador gets the ambassador reward (default AED 100). It also counts toward their team member's network bonus (default AED 250 for every 5 booked moves).
+  - Referred by an ambassador: the ambassador gets the ambassador reward (default AED 100), and the team member who invited them gets the team member reward (set in Settings) for the same booked move.
   - Referred directly by a team member (shown as **Mover direct**): the team member gets the direct referral reward (default AED 100).
 - **Payouts on the 1st of each month (Dubai time),** for moves booked the month before. They are created automatically, or with **Create payouts now** for testing:
   - **Ambassadors** get one **payment work order** each (for example `WO-202612-0001`) with their bank details. **Export CSV**, pay them, then **Mark paid**.
-  - **Team members** get one **salary bonus** line each: network bonuses plus direct referral rewards. **Export for payroll**, add it to their salary, then **Mark added**.
+  - **Team members** get one **salary bonus** line each: rewards for their ambassadors' booked moves plus their own direct referrals. **Export for payroll**, add it to their salary, then **Mark added**.
 - **Fixed amounts.** A reward is fixed when the referral is booked, so changing amounts in Settings only affects later bookings.
 - **IBANs while testing.** Any IBAN is accepted. Switch on **Check that IBANs are real** in Settings before go-live.
 
 ## Team members
 
-- **Personal QR code.** Each team member's QR code and invite code are unique. Everyone who joins with it is added to their network. **Download QR code to print** saves it as an image.
-- **Add an ambassador** (Network tab) creates the account directly and shows a PIN to send on WhatsApp, for staff who can't scan.
-- **Refer a client** (Refer tab) sends the same WhatsApp template, with the team member's name as the referrer.
+- **Personal QR code.** Each team member's QR code and invite code are unique. Everyone who joins with it is added to their network. **Download QR code to print** saves it as an image. This is the only way to add ambassadors.
+- **Refer a client** (Refer tab) sends the client the WhatsApp template, with the team member's name as the referrer. Team members and ambassadors don't see the message text.
 
 ## Deleting people
 

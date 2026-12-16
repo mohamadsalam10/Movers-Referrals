@@ -39,8 +39,8 @@ async function migrate() {
 const DEFAULT_CONFIG = {
   reward: 100,                 // AED per booked job, to the ambassador (payment work order)
   directReward: 100,           // AED per booked job a team member referred directly (added to salary)
-  bonus: 250,                  // AED network bonus to the team member (added to salary)
-  per: 5,                      // booked jobs from their ambassadors per network bonus
+  bonus: 250,                  // AED to the team member for each booked move from their ambassadors (added to salary)
+  per: 1,                      // always 1: one bonus per booked move
   dupeDays: 90,
   sla: 'within 2 working hours',
   autoPayout: true,            // create payouts on the 1st of each month (Dubai time)
@@ -51,7 +51,7 @@ const DEFAULT_CONFIG = {
 async function getConfig(client) {
   const r = await (client || pool).query("SELECT value FROM settings WHERE key = 'config'");
   const v = r.rows[0] ? r.rows[0].value : {};
-  return { ...DEFAULT_CONFIG, ...v, rules: { ...DEFAULT_CONFIG.rules, ...(v.rules || {}) }, notify: { ...DEFAULT_CONFIG.notify, ...(v.notify || {}) } };
+  return { ...DEFAULT_CONFIG, ...v, per: 1, rules: { ...DEFAULT_CONFIG.rules, ...(v.rules || {}) }, notify: { ...DEFAULT_CONFIG.notify, ...(v.notify || {}) } };
 }
 async function setConfig(value) {
   await pool.query("INSERT INTO settings (key, value, updated_at) VALUES ('config', $1, now()) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()", [value]);

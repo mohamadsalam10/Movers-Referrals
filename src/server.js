@@ -165,8 +165,7 @@ async function createReferral({ source, ambassadorId, memberId, referrerName, me
   await db.logEvent('referral', { ref: r.id, tenant: tenantName, by: referrerName, source });
   later('tenant_referral', () => sendTenantReferral(r.id));
   const auto = rio.configured() && cfg.notify.tenant;
-  return { ok: true, id: r.id, autoSend: auto, tenantPhone: phone,
-    manualText: auto ? null : fillTemplate('tenant_referral', [U.firstName(tenantName), referrerName]) + `\n\n${APP_URL}/t/${token}` };
+  return { ok: true, id: r.id }; // the message text stays with movers.ae; ops can send it by hand if needed
 }
 async function createAmbassador({ memberId, memberName, name, phone, role, lang, pin, by }) {
   try {
@@ -183,7 +182,7 @@ async function unbook(c, r, cfg) {
     const m = (await c.query('SELECT jobs_counted FROM members WHERE id = $1 FOR UPDATE', [r.member_id])).rows[0];
     if (m) {
       await c.query('UPDATE members SET jobs_counted = greatest(jobs_counted - 1, 0) WHERE id = $1', [r.member_id]);
-      if (m.jobs_counted > 0 && m.jobs_counted % Math.max(1, cfg.per) === 0) {
+      if (m.jobs_counted > 0 && m.jobs_counted % 1 === 0) {
         await c.query('DELETE FROM member_bonuses WHERE id = (SELECT id FROM member_bonuses WHERE member_id = $1 AND payout_id IS NULL ORDER BY earned_at DESC LIMIT 1)', [r.member_id]);
       }
     }
@@ -204,7 +203,7 @@ async function setOutcome(id, status, by) {
       let counted = false;
       if (r.source === 'ambassador' && r.member_id) {
         const n = (await c.query('UPDATE members SET jobs_counted = jobs_counted + 1 WHERE id = $1 RETURNING jobs_counted', [r.member_id])).rows[0].jobs_counted;
-        if (n % Math.max(1, cfg.per) === 0) await c.query('INSERT INTO member_bonuses (member_id, amount) VALUES ($1, $2)', [r.member_id, cfg.bonus]);
+        if (n % 1 === 0) await c.query('INSERT INTO member_bonuses (member_id, amount) VALUES ($1, $2)', [r.member_id, cfg.bonus]);
         counted = true;
       }
       await c.query('UPDATE referrals SET reward_amount = $2, booked_at = now(), job_counted = $3 WHERE id = $1', [id, reward, counted]);
@@ -407,26 +406,13 @@ app.get('/api/member/me', auth('member'), h(async (req, res) => {
   const openLines = pays.rows.filter((p) => p.status === 'open').reduce((n, p) => n + p.amount, 0);
   res.json({
     member: { name: m.name, phone: m.phone, team: m.team, code: m.code, createdAt: ms(m.created_at) },
-    config: { bonus: cfg.bonus, per: cfg.per, directReward: cfg.directReward, consent: cfg.rules.consent, previewTemplate: TEMPLATES.tenant_referral.languages.en.body, nextPayout: monthStart(Date.now(), 1) },
-    stats: { refs: netRefs.rows[0].n, jobs: m.jobs_counted, progress: m.jobs_counted % Math.max(1, cfg.per),
+    config: { bonus: cfg.bonus, directReward: cfg.directReward, consent: cfg.rules.consent, nextPayout: monthStart(Date.now(), 1) },
+    stats: { refs: netRefs.rows[0].n, jobs: m.jobs_counted,
       nextSalary: bon.rows[0].n + directPending + openLines, added: pays.rows.filter((p) => p.status !== 'open').reduce((n, p) => n + p.amount, 0) },
     ambassadors: ambs.rows.map((a) => ({ name: a.name, role: a.role, lang: a.lang, active: a.active, createdAt: ms(a.created_at), refs: a.refs, jobs: a.jobs })),
     referrals: direct.rows.map((r) => ({ id: r.id, tenantName: r.tenant_name, status: r.status, createdAt: ms(r.created_at), reward: r.reward_amount })),
     payouts: pays.rows.map((p) => ({ amount: p.amount, period: p.period, status: p.status, detail: p.detail, at: ms(p.paid_at || p.created_at) }))
   });
-}));
-// A team member signs up an ambassador directly (no QR scan needed).
-app.post('/api/member/ambassadors', auth('member'), h(async (req, res) => {
-  const m = req.user;
-  const name = str(req.body.name, 80); const phone = U.normPhone(req.body.phone);
-  const role = Math.max(0, Math.min(5, Number(req.body.role) || 0));
-  const lang = LANG_IDS.includes(req.body.lang) ? req.body.lang : 'en';
-  if (name.length < 2) throw bad('name', 'Enter the ambassador’s full name.');
-  if (!phone) throw bad('badPhone', 'Enter a valid mobile number and pick its country code.');
-  if (phone === m.phone) throw bad('self', 'You cannot add your own number as an ambassador.');
-  const pin = U.randomPin();
-  await createAmbassador({ memberId: m.id, memberName: m.name, name, phone, role, lang, pin, by: m.name });
-  res.json({ ok: true, pin, phone, lang, loginUrl: `${APP_URL}/amb` });
 }));
 // A team member refers a client directly.
 app.post('/api/member/referrals', auth('member'), h(async (req, res) => {
@@ -468,7 +454,7 @@ app.get('/api/amb/me', auth('amb'), h(async (req, res) => {
   const waiting = refs.filter((r) => r.status === 'booked').reduce((n, r) => n + (r.reward_amount || 0), 0);
   res.json({
     amb: { name: a.name, phone: a.phone, role: a.role, lang: a.lang, bankOnFile: !!a.iban_enc, bankName: a.bank_name, ibanLast4: a.iban_last4, bankHolder: a.bank_holder, memberName: m.name, memberCode: m.code },
-    config: { reward: cfg.reward, consent: cfg.rules.consent, strictIban: cfg.strictIban, previewTemplate: TEMPLATES.tenant_referral.languages.en.body, autoSend: rio.configured() && cfg.notify.tenant },
+    config: { reward: cfg.reward, consent: cfg.rules.consent, strictIban: cfg.strictIban, autoSend: rio.configured() && cfg.notify.tenant },
     stats: { paid, waiting, earned: paid + waiting },
     referrals: refs.map((r) => ({ id: r.id, tenantName: r.tenant_name, status: r.status, createdAt: ms(r.created_at) }))
   });
@@ -730,7 +716,7 @@ app.post('/api/ops/config', auth('ops'), adminOnly, h(async (req, res) => {
   const cur = await db.getConfig();
   const next = {
     reward: int(b.reward, 0, 100000, cur.reward), directReward: int(b.directReward, 0, 100000, cur.directReward),
-    bonus: int(b.bonus, 0, 100000, cur.bonus), per: int(b.per, 1, 100, cur.per),
+    bonus: int(b.bonus, 0, 100000, cur.bonus), per: 1,
     dupeDays: int(b.dupeDays, 1, 3650, cur.dupeDays), sla: str(b.sla, 80) || cur.sla,
     autoPayout: b.autoPayout !== false, strictIban: b.strictIban === true,
     rules: Object.fromEntries(['dupe', 'self', 'consent'].map((k) => [k, !!(b.rules || {})[k]])),
